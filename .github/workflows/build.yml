@@ -1,0 +1,50 @@
+# Đóng gói cho Windows và macOS. Mỗi lần đẩy lên master: file cài nằm trong mục Artifacts của lần chạy.
+# Đẩy thẻ phiên bản (v1.0.0…): file cài được gắn vào trang Releases.
+name: build
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tự kiểm tra ứng dụng
+        run: npm run selftest
+        timeout-minutes: 3
+        continue-on-error: true      # máy ảo của GitHub không có card đồ họa thật
+      - run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dan-ca-neon-${{ runner.os }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+          if-no-files-found: error
+      - name: Đưa lên Releases
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes 2>/dev/null || true
+          shopt -s nullglob
+          gh release upload "$GITHUB_REF_NAME" dist/*.exe dist/*.dmg dist/*.zip --clobber

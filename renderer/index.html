@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Đàn Cá Neon</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  #fish { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+  #fx { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+  .bubble, .pellet { position: absolute; left: 0; top: 0; border-radius: 50%; box-sizing: border-box; will-change: transform, opacity; }
+  .bubble { border: 0.9px solid rgba(255,255,255,0.9); box-shadow: 0 0 0 0.7px rgba(20,70,110,0.35);
+            background: radial-gradient(circle at 34% 32%, rgba(255,255,255,0.95) 0 13%, rgba(190,235,255,0.20) 17% 100%); }
+  .bait { position: absolute; pointer-events: auto; cursor: grab; touch-action: none; animation: stick 0.28s cubic-bezier(.2,1.6,.4,1); }
+  .bait.held { cursor: grabbing; filter: brightness(1.12); }
+  @keyframes stick { from { transform: scale(0.2); opacity: 0; } }
+  .pellet { border: 0.8px solid rgba(40,18,4,0.8);
+            background: radial-gradient(circle at 36% 32%, rgba(255,214,150,0.9) 0 20%, #8a4a1c 26% 100%); }
+  /* Chỉ dùng khi mở bằng trình duyệt để xem thử */
+  body.demo { background: radial-gradient(120% 90% at 50% 20%, #17506b 0%, #0b2a45 55%, #061426 100%); }
+  body.demo-light { background: #f4f6f9; }
+</style>
+</head>
+<body>
+<div id="fx"></div>
+<canvas id="fish"></canvas>
+<script src="guppy.js"></script>
+<script src="longfin.js"></script>
+<script src="swallow.js"></script>
+<script src="neon.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

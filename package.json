@@ -1,0 +1,70 @@
+{
+  "name": "dan-ca-neon",
+  "productName": "Đàn Cá Neon",
+  "version": "1.0.0",
+  "description": "Đàn cá neon mini bơi trên màn hình desktop, tương tác với chuột, cho Windows và macOS",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "shortcut": "electron . --make-shortcut",
+    "web": "node tools/serve.js",
+    "selftest": "electron . --selftest --quick",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^26.18.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Mai-Thanh-Thuan-15-4-2/master_fisssh.git"
+  },
+  "author": "Mai-Thanh-Thuan-15-4-2",
+  "build": {
+    "appId": "vn.calia.neon",
+    "productName": "Đàn Cá Neon",
+    "files": [
+      "main.js",
+      "preload.js",
+      "panel-preload.js",
+      "renderer/**",
+      "assets/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "dan-ca-neon-${version}-windows.${ext}"
+    },
+    "nsis": {
+      "createDesktopShortcut": true,
+      "shortcutName": "Đàn Cá Neon"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png",
+      "category": "public.app-category.entertainment",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "LSUIElement": true
+      },
+      "artifactName": "dan-ca-neon-${version}-macos-${arch}.${ext}"
+    }
+  }
+}
