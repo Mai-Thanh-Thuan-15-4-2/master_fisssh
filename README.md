@@ -4,6 +4,8 @@
 
 *A tiny school of fish (or swallows) that swims across your desktop, for Windows and macOS.*
 
+![Ninja và đàn cá](docs/ninja.png)
+
 ![Bảng tùy chọn](docs/bang-tuy-chon.png)
 
 ## Có gì
@@ -11,7 +13,8 @@
 - 5 loại đàn: cá bảy màu (12 họa tiết), cá neon, trộn hai loại, cá vây dài dạ quang hoặc gold, chim én.
 - Bơi theo đàn, lâu lâu tự xếp hình thoi, trái tim, chữ V, hình tròn, tam giác, ngôi sao.
 - Lắc chuột để rắc thức ăn, vẽ vòng tròn để gọi cá lại, dán cục mồi cho cá rỉa.
-- Chế độ **Không làm phiền**: cả đàn tránh xa con trỏ.
+- **Ninja** nhảy qua lại giữa bốn cạnh màn hình: lộn nhào, chém, ném phi tiêu, biến khói, phân thân.
+- Chế độ **Không làm phiền**: đàn cá và ninja tránh xa con trỏ.
 - Bảng tùy chọn nhỏ gọn: bấm là đổi ngay, kéo để chỉnh số lượng và kích thước.
 
 ## Cài đặt
@@ -52,6 +55,7 @@ Bấm biểu tượng cá để mở bảng tùy chọn: cạnh đồng hồ tr�
 | `Ctrl+Alt+D` | `Control+Option+D` | Bật, tắt Không làm phiền |
 | `Ctrl+Alt+B` | `Control+Option+B` | Dán cục mồi tại con trỏ (giữ chuột trái để kéo đi) |
 | `Ctrl+Alt+H` | `Control+Option+H` | Xếp hình, bấm tiếp để đổi hình |
+| `Ctrl+Alt+N` | `Control+Option+N` | Ninja phân thân |
 
 ## Phát triển
 
@@ -65,6 +69,7 @@ Bấm biểu tượng cá để mở bảng tùy chọn: cạnh đồng hồ tr�
 - `main.js`: cửa sổ, biểu tượng khay, phím tắt, bảng tùy chọn.
 - `renderer/app.js`: cách đàn bơi, xếp hình, ăn mồi, tránh chuột.
 - `renderer/neon.js`: bộ vẽ WebGL2. `guppy.js`, `longfin.js`, `swallow.js`: nét vẽ từng loài.
+- `renderer/ninja.js`: ninja, từ bộ xương, tư thế tới cách di chuyển.
 - `renderer/panel.*`: bảng tùy chọn.
 
 Phát hành bản mới: đẩy một thẻ phiên bản, GitHub tự đóng gói cho cả hai hệ điều hành và đưa lên Releases.

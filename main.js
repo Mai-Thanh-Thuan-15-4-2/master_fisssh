@@ -20,7 +20,7 @@ const ALLOWED = {
   long: ['xanh', 'chanh', 'cam', 'hong', 'lam', 'tim', 'nhieu', 'gold'],
   count: { includes: (v) => Number.isInteger(v) && v >= 1 && v <= 60 },
   size: { includes: (v) => Number.isInteger(v) && v >= 12 && v <= 64 },
-  quiet: [true, false], show: [true, false],
+  quiet: [true, false], show: [true, false], ninja: [true, false],
 };
 
 app.setAppUserModelId(APP_ID);
@@ -36,7 +36,7 @@ const icoPath = path.join(assetsDir, 'icon.ico');
 const pngPath = path.join(assetsDir, 'icon.png');
 const cfgPath = path.join(app.getPath('userData'), 'config.json');
 
-let cfg = { count: 16, size: 24, display: 0, show: false, species: 'guppy', style: 'all', long: 'xanh', quiet: true };
+let cfg = { count: 16, size: 24, display: 0, show: false, species: 'guppy', style: 'all', long: 'xanh', quiet: true, ninja: true };
 try { cfg = Object.assign(cfg, JSON.parse(fs.readFileSync(cfgPath, 'utf8'))); } catch (_) { /* lần chạy đầu */ }
 function saveCfg() {
   try { fs.mkdirSync(path.dirname(cfgPath), { recursive: true }); fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2)); } catch (_) { /* bỏ qua */ }
@@ -65,7 +65,7 @@ function createWindow() {
   win.setIgnoreMouseEvents(true);              // bấm chuột xuyên qua cá xuống desktop
   win.setAlwaysOnTop(true, 'screen-saver');
   if (MAC) win.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });   // bơi trên mọi Space
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { count: String(cfg.count), size: String(cfg.size), show: cfg.show ? '1' : '0', species: cfg.species, style: cfg.style, long: cfg.long, quiet: cfg.quiet ? '1' : '0' } });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { count: String(cfg.count), size: String(cfg.size), show: cfg.show ? '1' : '0', species: cfg.species, style: cfg.style, long: cfg.long, quiet: cfg.quiet ? '1' : '0', ninja: cfg.ninja ? '1' : '0' } });
   win.once('ready-to-show', () => { if (!MAKE_SHORTCUT) win.showInactive(); });
   win.on('closed', () => { win = null; });
 }
@@ -131,6 +131,7 @@ ipcMain.on('icon', (_e, dataUrl) => {
 // ───────── khay hệ thống ─────────
 function loginOpts() { return MAC || app.isPackaged ? {} : { path: process.execPath, args: [`"${app.getAppPath()}"`] }; }
 function nextSpecies() { cfg.species = SPECIES[(SPECIES.indexOf(cfg.species) + 1) % SPECIES.length]; pushConfig(); }
+function jutsu() { if (!cfg.ninja) { cfg.ninja = true; pushConfig(); } if (win) win.webContents.send('jutsu'); }   // ninja đang tắt thì gọi ra luôn
 function toggleQuiet() { cfg.quiet = !cfg.quiet; pushConfig(); }
 function pushConfig() { saveCfg(); if (win) win.webContents.send('config', cfg); if (panel) panel.webContents.send('state', panelState()); buildMenu(); }
 function setHidden(on) { hidden = on; if (win) { if (hidden) win.hide(); else win.showInactive(); } raisePanel(); buildMenu(); }
@@ -153,7 +154,7 @@ function buildMenu() {
 }
 
 // ───────── bảng tùy chọn ─────────
-const PANEL_W = 380, PANEL_H = 556;      // PANEL_H: chỗ chừa cho lúc bảng cao nhất, để bảng dài ra không chạm đáy
+const PANEL_W = 380, PANEL_H = 594;      // PANEL_H: chỗ chừa cho lúc bảng cao nhất, để bảng dài ra không chạm đáy
 let panel = null;
 function panelState() { return Object.assign({}, cfg, { login: app.getLoginItemSettings(loginOpts()).openAtLogin }); }
 function raisePanel() { if (panel && panel.isVisible()) { panel.setAlwaysOnTop(true, 'screen-saver', 1); panel.moveTop(); } }
@@ -194,6 +195,7 @@ ipcMain.on('panel:act', (_e, name) => {
   else if (name === 'bait') win.webContents.send('bait', 'auto');
   else if (name === 'clear') win.webContents.send('bait', 'clear');
   else if (name === 'trick') win.webContents.send('trick');
+  else if (name === 'jutsu') jutsu();
 });
 ipcMain.on('panel:close', () => { if (panel) panel.close(); });
 
@@ -221,6 +223,7 @@ app.whenReady().then(() => {
   globalShortcut.register('Control+Alt+C', nextSpecies);
   globalShortcut.register('Control+Alt+D', toggleQuiet);
   globalShortcut.register('Control+Alt+B', () => win && win.webContents.send('bait'));
+  globalShortcut.register('Control+Alt+N', jutsu);
   globalShortcut.register('Control+Alt+H', () => win && win.webContents.send('trick'));
 
   if (argv.includes('--selftest')) {   // kiểm tra đường đi phím tắt → đàn cá đổi hình (chỉ dùng khi phát triển)
@@ -278,6 +281,10 @@ app.whenReady().then(() => {
       }
       dbg.detach();
       const q1 = cfg.quiet; await tap('[data-sw=quiet]'); log.push('bang quiet ' + (await school('quiet') === !q1 ? 'OK' : 'SAI'));
+      const ninjas = () => win.webContents.executeJavaScript('window.__school.nin.on ? window.__school.nin.actors.length : 0');
+      if (cfg.ninja) await tap('[data-sw=ninja]');
+      log.push('ninja tat=' + await ninjas()); await tap('[data-sw=ninja]'); await sleep(300); log.push('bat=' + await ninjas());
+      let most = 0; await tap('[data-act=jutsu]'); for (let i = 0; i < 12; i++) { await sleep(150); most = Math.max(most, await ninjas()); } log.push('phan than=' + most + ' phim-N=' + globalShortcut.isRegistered('Control+Alt+N'));
       await tap('[data-act=bait]'); log.push('bang dan=' + await nb()); await tap('[data-act=clear]'); log.push('go=' + await nb());
       await tap('[data-act=feed]'); log.push('an=' + await win.webContents.executeJavaScript('window.__school.food.length > 0'));
       const shotPanel = (argv.find((a) => a.startsWith('--shot-panel=')) || '').slice(13);

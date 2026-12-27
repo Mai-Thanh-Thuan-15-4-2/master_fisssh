@@ -11,10 +11,10 @@
   LONGS.splice(gold, 0, ['nhieu', 'Dạ quang đủ màu', [['l', at(LongFin, 'hong')], ['l', 0], ['l', at(LongFin, 'lam')]]]);
   // [khoá, tên, nhỏ nhất, lớn nhất]; khớp với ALLOWED trong main.js
   const SLIDERS = [['count', 'Số lượng', 1, 60], ['size', 'Kích thước', 12, 64]];
-  const SWITCHES = [['quiet', 'Không làm phiền'], ['show', 'Xếp hình liên tục'], ['login', 'Khởi động cùng máy']];
+  const SWITCHES = [['ninja', 'Ninja'], ['quiet', 'Không làm phiền'], ['show', 'Xếp hình liên tục'], ['login', 'Khởi động cùng máy']];
 
   // mở bằng trình duyệt thì chạy với trạng thái giả để xem thử
-  const demo = { count: 16, size: 24, species: new URLSearchParams(location.search).get('species') || 'guppy', style: 'all', long: 'xanh', quiet: true, show: false, login: false };
+  const demo = { count: 16, size: 24, species: new URLSearchParams(location.search).get('species') || 'guppy', style: 'all', long: 'xanh', quiet: true, show: false, ninja: true, login: false };
   const host = window.panelHost || { get: async () => demo, onState() {}, set(k, v) { demo[k] = v; }, act() {}, height() {}, close() {} };
 
   const $ = (s) => document.querySelector(s);
@@ -29,7 +29,7 @@
 
   $('.flock').innerHTML = group('species', FLOCKS, true);
   $('.rows').innerHTML = SLIDERS.map(slider).join('')
-    + SWITCHES.map(([k, t]) => `<div class="row"><span id="s-${k}">${t}</span><button type="button" class="switch" role="switch" data-sw="${k}" aria-labelledby="s-${k}"><i></i></button></div>`).join('');
+    + SWITCHES.map(([k, t]) => `<div class="row"><span id="s-${k}">${t}</span>${k === 'ninja' ? '<button type="button" class="mini" data-act="jutsu">Phân thân</button>' : ''}<button type="button" class="switch" role="switch" data-sw="${k}" aria-labelledby="s-${k}"><i></i></button></div>`).join('');
 
   const colors = () => (st.species === 'long' ? ['long', LONGS] : st.species === 'guppy' || st.species === 'mix' ? ['style', STYLES] : null);
   const colorName = (k) => { const c = colors(); const hit = c && c[1].find((x) => x[0] === (k || st[c[0]])); return hit ? hit[1] : ''; };
@@ -47,6 +47,7 @@
     for (const i of document.querySelectorAll('input[type=radio]')) i.checked = String(st[i.name]) === i.value;
     SLIDERS.forEach(showSlider);
     for (const b of document.querySelectorAll('[data-sw]')) b.setAttribute('aria-checked', String(!!st[b.dataset.sw]));
+    $('.mini').style.visibility = st.ninja ? '' : 'hidden';
     nameColor();
     paintAll();
     const h = Math.ceil($('main').getBoundingClientRect().bottom + window.scrollY);
