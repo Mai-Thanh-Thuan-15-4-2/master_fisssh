@@ -24,7 +24,8 @@ const ALLOWED = {
 };
 
 app.setAppUserModelId(APP_ID);
-app.setPath('userData', path.join(app.getPath('appData'), 'dan-ca-neon'));
+const profile = (argv.find((a) => a.startsWith('--profile=')) || '').slice(10);      // thử với cấu hình riêng, chạy song song với bản đang mở
+app.setPath('userData', profile ? path.resolve(profile) : path.join(app.getPath('appData'), 'dan-ca-neon'));
 
 if (!MAKE_SHORTCUT && !app.requestSingleInstanceLock()) {
   app.quit();

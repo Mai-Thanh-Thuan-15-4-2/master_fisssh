@@ -13,12 +13,12 @@
   const RED = '#d3263a', STEEL = '#e3e9f1';
   // nghiêng thân, nghiêng đầu | tay sau: bắp, cẳng, kiếm | tay trước: bắp, cẳng, kiếm | chân sau: đùi, ống | chân trước: đùi, ống | kiếm rút ra (1) hay đeo lưng (0) | tay trước vươn dài thêm
   const POSES = {
-    lunge: [16, -10, -62, -48, -104, 98, 128, 198, -70, -64, 84, 2, 1, 1.9],      // khuỵu một gối, duỗi chân sau, giơ kiếm
-    squat: [6, 6, -58, -20, -70, 134, 206, 272, -82, -6, 82, 6, 1, 3.1],               // ngồi xổm, vung kiếm ngang trên đầu
+    lunge: [16, -10, -62, -48, -104, 98, 128, 198, -70, -50, 84, 2, 1, 2.1],      // khuỵu một gối, duỗi chân sau, giơ kiếm
+    squat: [6, 6, -58, -20, -70, 134, 206, 272, -82, -6, 82, 6, 1, 4],               // ngồi xổm, vung kiếm ngang trên đầu
     crouch: [26, -14, -66, -40, -112, 62, 84, 112, -50, -70, 86, -2, 1, 1.1],
     leap: [8, 0, -118, -140, -236, 78, 60, 20, -70, 6, 86, -30, 1, 1.3],
     tuck: [48, 16, 40, 100, 200, 70, 120, 220, 100, -20, 128, 6, 1, 1],
-    wind: [-8, 0, -100, -140, -230, 134, 200, 236, -60, -20, 74, -26, 1, 2.8],
+    wind: [-8, 0, -100, -140, -230, 134, 200, 236, -60, -20, 74, -26, 1, 3.6],
     cut: [26, 6, -76, -50, -120, 86, 76, 60, -64, -44, 80, -10, 1, 1.4],
     seal: [2, 0, 56, 118, 180, 62, 116, 180, -26, -12, 30, 4, 0, 1.1],
     throw: [20, 4, -76, -96, -130, 96, 92, 90, -44, -48, 64, 0, 0, 1.5],
@@ -32,17 +32,17 @@
     const cr = Math.cos(rot), sr = Math.sin(rot);
     const W = (lx, ly) => [x + (lx * face * cr - ly * sr) * s, y + (lx * face * sr + ly * cr) * s];
     const go = (o, deg, len) => [o[0] + Math.sin(deg * D) * len, o[1] + Math.cos(deg * D) * len];
-    const up = 180 - p[0], A = 0.092 * p[13], B = 0.092 * Math.min(p[13], 1.3);        // thân hướng lên, nghiêng về trước khi p[0] dương
-    const hip = [0, 0], neck = go(hip, up, 0.13), head = go(neck, up + p[1] * 0.5, 0.165);
-    const sh1 = go(neck, up + 100, 0.075), sh2 = go(neck, up - 100, 0.075);
+    const up = 180 - p[0], B = 0.115, A = B * (1 + (p[13] - 1) * 0.3);        // thân hướng lên, nghiêng về trước khi p[0] dương
+    const hip = [0, 0], neck = go(hip, up, 0.2), head = go(neck, up + p[1] * 0.5, 0.145);
+    const sh1 = go(neck, up + 105, 0.062), sh2 = go(neck, up - 105, 0.062);
     const el1 = go(sh1, p[2], B), ha1 = go(el1, p[3], B), el2 = go(sh2, p[5], A), ha2 = go(el2, p[6], A);
-    const h1 = [-0.05, 0.035], h2 = [0.05, 0.035];
-    const kn1 = go(h1, p[8], 0.125), an1 = go(kn1, p[9], 0.105), kn2 = go(h2, p[10], 0.125), an2 = go(kn2, p[11], 0.105);
+    const h1 = [-0.028, 0.02], h2 = [0.028, 0.02];
+    const kn1 = go(h1, p[8], 0.165), an1 = go(kn1, p[9], 0.15), kn2 = go(h2, p[10], 0.165), an2 = go(kn2, p[11], 0.15);
     const to1 = go(an1, p[8] < -30 ? -84 : 84, 0.055), to2 = go(an2, 84, 0.055);
     const blade = (h, deg) => [W(...go(h, deg, -0.085)), W(...go(h, deg, 0.05)), W(...go(go(h, deg, 0.28), deg + 90, -0.03)), W(...go(go(h, deg, 0.52), deg + 90, 0.035))];
     const back = (k) => blade(go(neck, up + k * 66, 0.2), up + 180 + k * 42);      // hai kiếm bắt chéo sau lưng, chuôi nhô lên vai
-    const knot = go(head, up + 84, 0.215), belt = go(hip, up + 84, 0.135);
-    const f = { s, face, rot, worn: p[OUT] < 0.5, foot: Math.max(an1[1], an2[1], to1[1], to2[1]) + 0.042, tilt: (p[0] + p[1]) * D, lean: p[0] * D };
+    const knot = go(head, up + 84, 0.155), belt = go(hip, up + 84, 0.065);
+    const f = { s, face, rot, worn: p[OUT] < 0.5, foot: Math.max(an1[1], an2[1], to1[1], to2[1]) + 0.028, tilt: (p[0] + p[1]) * D, lean: p[0] * D };
     f.neck = W(...neck); f.hip = W(...hip); f.head = W(...head); f.knot = W(...knot); f.belt = W(...belt);
     f.arm1 = [sh1, el1, ha1].map((q) => W(...q)); f.arm2 = [sh2, el2, ha2].map((q) => W(...q));
     f.leg1 = [h1, kn1, an1, to1].map((q) => W(...q)); f.leg2 = [h2, kn2, an2, to2].map((q) => W(...q));
@@ -78,24 +78,24 @@
     const s = f.s, items = [], put = (q, c) => items.push([q, c || INK]);
     const add = (a, b, ra, rb, c) => { const q = new Path2D(); limb(q, a, b, ra * s, rb * s); put(q, c); };
     const sword = (b) => { const [q, h, c] = swordPath(b, s); put(q, STEEL); put(h, RED); put(c); };
-    const arm = (a) => { add(a[0], a[1], 0.058, 0.05); add(a[1], a[2], 0.05, 0.046); };
+    const arm = (a) => { add(a[0], a[1], 0.044, 0.035); add(a[1], a[2], 0.035, 0.032); };
     if (!ghost) for (const [k, t] of (tails || []).entries()) put(ribbon(t, s * (k < 2 ? 0.018 : 0.02), s * (k < 2 ? 0.042 : 0.036)), RED);
     sword(f.sw1); if (f.worn) sword(f.sw2);
     arm(f.arm1);
-    for (const l of [f.leg1, f.leg2]) { add(l[0], l[1], 0.09, 0.075); add(l[1], l[2], 0.072, 0.05); add(l[2], l[3], 0.044, 0.036); }
-    add(f.neck, f.hip, 0.125, 0.152);                      // bụng tròn
+    for (const l of [f.leg1, f.leg2]) { add(l[0], l[1], 0.062, 0.05); add(l[1], l[2], 0.048, 0.032); add(l[2], l[3], 0.031, 0.022); }
+    add(f.neck, f.hip, 0.078, 0.06);                       // vai rộng, eo thon
     if (!f.worn) sword(f.sw2);
     arm(f.arm2);
-    const hr = s * 0.228, head = new Path2D(); head.arc(f.head[0], f.head[1], hr, 0, TAU);
+    const hr = s * 0.17, head = new Path2D(); head.arc(f.head[0], f.head[1], hr, 0, TAU);
     if (ghost) { g.fillStyle = INK; for (const q of items) g.fill(q[0]); g.fill(head); return; }
 
     const rim = Math.max(1.8, s * 0.045);
     g.lineJoin = 'round'; g.strokeStyle = RIM; g.lineWidth = rim;   // viền sáng để vẫn thấy ninja trên nền tối
     for (const q of items) g.stroke(q[0]);
     for (const [q, c] of items) { if (c === STEEL) { g.strokeStyle = INK; g.lineWidth = Math.max(0.8, s * 0.018); g.stroke(q); } g.fillStyle = c; g.fill(q); }
-    // đai lưng đỏ ôm bụng
-    g.save(); g.translate(f.hip[0], f.hip[1]); g.rotate(f.rot + f.lean * f.face); g.strokeStyle = RED; g.lineWidth = s * 0.05; g.beginPath(); g.moveTo(-0.142 * s, -0.045 * s); g.quadraticCurveTo(0, 0.012 * s, 0.142 * s, -0.045 * s); g.stroke(); g.restore();
-    // đầu to: vòng sáng tách khỏi thân, băng trán đỏ, khe mắt trắng, mắt tròn cau có
+    // đai lưng đỏ
+    g.save(); g.translate(f.hip[0], f.hip[1]); g.rotate(f.rot + f.lean * f.face); g.strokeStyle = RED; g.lineWidth = s * 0.042; g.beginPath(); g.moveTo(-0.064 * s, -0.024 * s); g.lineTo(0.064 * s, -0.024 * s); g.stroke(); g.restore();
+    // đầu: vòng sáng tách khỏi thân, băng trán đỏ, khe mắt trắng, mắt tròn cau có
     g.strokeStyle = RIM; g.lineWidth = rim; g.stroke(head); g.fillStyle = INK; g.fill(head);
     g.save(); g.translate(f.head[0], f.head[1]); g.rotate(f.rot + f.tilt * 0.35 * f.face); g.scale(hr * f.face, hr);
     g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.clip();
@@ -116,7 +116,7 @@
     let actors = [], puffs = [], stars = [];
     const spot = (e, u, d) => (e === 0 ? [u, H - d] : e === 1 ? [d, u] : e === 2 ? [u, d] : [W - d, u]);
     const lenOf = (e) => (e % 2 ? H : W);
-    const size = () => 32 + env.size * 0.5;
+    const size = () => 36 + env.size * 0.56;
 
     function puff(x, y, k) {
       for (let i = 0; i < 11; i++) { const a = rand(0, TAU), v = rand(14, 62) * k; puffs.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 18, r: rand(3.5, 7.5) * k, t: 0, max: rand(0.45, 0.85), c: Math.random() < 0.3 ? '112,118,130' : '214,219,227' }); }
@@ -146,7 +146,7 @@
       a.fly = { x0: a.x, y0: a.y, x1, y1, qx: mix((a.x + x1) / 2, W / 2, 0.22), qy: mix((a.y + y1) / 2, H / 2, 0.22) - 30, r0: a.rot, dr, spin: trick < 0.42 ? TAU * (Math.random() < 0.5 ? 1 : -1) : 0, cut: trick > 0.62, e, u };
       const mid = a.rot + dr / 2; a.face = (x1 - a.x) * Math.cos(mid) + (y1 - a.y) * Math.sin(mid) >= 0 ? 1 : -1;
       a.sit = SITS[(Math.random() * SITS.length) | 0];
-      set(a, 'crouch', a.clone ? 0.07 : 0.13); a.fly.dur = clamp(d / (env.quiet ? 1050 : 1350), 0.38, 0.95);
+      set(a, 'crouch', 0.06); a.fly.dur = clamp(d / (env.quiet ? 1600 : 2000), 0.26, 0.7);
     }
     function vanish(a) {      // biến khói rồi hiện ra ở cạnh khác
       puff(a.x, a.y, 1); const [e, u] = pickSpot(a); a.e = e; a.u = u; a.rot = ROT[e]; [a.x, a.y] = spot(e, u, footOf(a.cur) * size()); a.tails = null; puff(a.x, a.y, 0.8); set(a, 'idle', rand(0.5, 1));
@@ -161,13 +161,22 @@
       const n = 4 + ((Math.random() * 3) | 0);
       for (let i = 0; i < n && actors.length < 9; i++) { const c = makeActor(a.e, a.u, true); c.x = a.x; c.y = a.y; c.rot = a.rot; actors.push(c); leap(c); c.t = -i * 0.07; }
     }
+    // chạy men theo mép màn hình, tới góc thì leo luôn sang cạnh kế: sàn, tường, trần
+    const ALONG = [1, 1, -1, -1];
+    function startRun(a) { a.face = Math.random() < 0.5 ? 1 : -1; a.left = rand(0.5, 1.6) * Math.min(W, 1100) * (a.clone ? 0.6 : 1); set(a, 'run', 9); }
+    function runStep(a, dt) {
+      const m = footOf(POSES.crouch) * size(), v = (env.quiet ? 430 : 520) * (a.t < 0.12 ? 0.6 : 1); a.left -= v * dt; a.u += a.face * ALONG[a.e] * v * dt;
+      const L = lenOf(a.e), over = a.u < m || a.u > L - m;
+      if (over) { const hiEnd = a.u > L / 2; a.e = a.e % 2 ? (hiEnd ? 0 : 2) : hiEnd ? 3 : 1; const low = a.e % 2 ? a.y < H / 2 : a.x < W / 2; a.u = low ? m : lenOf(a.e) - m; }
+      let dr = ROT[a.e] - a.rot; while (dr > Math.PI) dr -= TAU; while (dr < -Math.PI) dr += TAU; a.rot += dr * Math.min(1, dt * 20);
+    }
     function decide(a) {
       if (a.want) { a.want = false; set(a, 'seal', 0.62); return; }
       const r = Math.random();
       if (!a.clone && nextJutsu <= 0 && !actors.some((q) => q.clone)) { set(a, 'seal', 0.62); return; }
-      if (r < 0.62 || a.clone) leap(a);
-      else if (r < 0.8) { a.run = (Math.random() < 0.5 ? 1 : -1) * rand(120, 320); const m = size(); a.run = clamp(a.u + a.run, m, lenOf(a.e) - m) - a.u; const [dx, dy] = [Math.cos(ROT[a.e]), Math.sin(ROT[a.e])]; a.face = (a.e % 2 ? dy : dx) * a.run >= 0 ? 1 : -1; a.u0 = a.u; set(a, 'run', Math.abs(a.run) / 300); }
-      else if (r < 0.92) { set(a, 'throw', 0.5); a.thrown = false; }
+      if (r < (a.clone ? 0.45 : 0.58)) startRun(a);
+      else if (r < 0.88 || a.clone) { a.chain = Math.random() < 0.5 ? 1 + ((Math.random() * 3) | 0) : 0; leap(a); }
+      else if (r < 0.95) { set(a, 'throw', 0.5); a.thrown = false; }
       else vanish(a);
     }
 
@@ -180,7 +189,9 @@
         if (near !== false && near < (env.quiet ? 210 : 70)) { if (Math.random() < 0.3 && !a.clone) vanish(a); else leap(a); }      // con trỏ tới sát thì né
         else if (a.t > a.dur) decide(a);
       } else if (a.state === 'run') {
-        const q = Math.min(1, a.t / a.dur); a.u = a.u0 + a.run * q; a.ph += dt * 17; a.goal = runPose(a.ph); k = 26; if (q >= 1) set(a, 'idle', rand(0.3, 0.9));
+runStep(a, dt); a.ph += dt * 24; a.goal = runPose(a.ph); k = 34;
+        if (env.inside && Math.hypot(env.cx - a.x, env.cy - a.y) < (env.quiet ? 200 : 60)) leap(a);
+        else if (a.left <= 0) { if (Math.random() < 0.4) leap(a); else set(a, 'idle', rand(0.2, 0.8)); }
       } else if (a.state === 'throw') {
         a.goal = POSES[a.t < 0.2 ? 'wind' : 'throw']; k = 24; if (a.t > 0.26 && !a.thrown) { a.thrown = true; throwStar(a); } if (a.t > a.dur) set(a, 'idle', rand(0.4, 0.9));
       } else if (a.state === 'seal') {
@@ -191,15 +202,15 @@
         const f = a.fly, q = Math.min(1, a.t / a.dur), v = 1 - q;
         a.x = v * v * f.x0 + 2 * v * q * f.qx + q * q * f.x1; a.y = v * v * f.y0 + 2 * v * q * f.qy + q * q * f.y1; pelvis = true;
         const e = q * q * (3 - 2 * q); a.rot = f.r0 + f.dr * e + f.spin * clamp((q - 0.12) / 0.72, 0, 1);
-        a.goal = q > 0.84 ? POSES[a.sit] : f.spin && q > 0.12 && q < 0.8 ? POSES.tuck : f.cut && q > 0.3 ? POSES[q < 0.5 ? 'wind' : 'cut'] : POSES.leap; k = f.cut && q >= 0.5 ? 34 : 19;
-        if (q >= 1) { a.e = f.e; a.u = f.u; a.rot = ROT[f.e]; set(a, 'idle', a.clone ? rand(0.15, 0.6) : env.quiet ? rand(2, 4.5) : rand(0.9, 2.4)); }
+        a.goal = q > 0.84 ? POSES[a.sit] : f.spin && q > 0.12 && q < 0.8 ? POSES.tuck : f.cut && q > 0.3 ? POSES[q < 0.5 ? 'wind' : 'cut'] : POSES.leap; k = f.cut && q >= 0.5 ? 44 : 27;
+        if (q >= 1) { a.e = f.e; a.u = f.u; a.rot = ROT[f.e]; if (a.chain > 0) { a.chain--; leap(a); } else set(a, 'idle', a.clone ? rand(0.1, 0.4) : env.quiet ? rand(0.8, 2.2) : rand(0.4, 1.3));  }
       }
       const w = 1 - Math.exp(-k * dt); for (let i = 0; i < N; i++) a.cur[i] = i === OUT ? a.goal[i] : mix(a.cur[i], a.goal[i], w);
       if (!pelvis || a.state !== 'fly') { const breathe = a.state === 'idle' ? Math.sin(time * 3 + a.ph) * 0.006 : 0; [a.x, a.y] = spot(a.e, a.u, (footOf(a.cur) + breathe) * s); }
       const fig = solve(a.cur, a.x, a.y, a.rot, a.face, s);
 
       // dải băng đầu (2) và đai lưng (2): dây mềm kéo theo sau
-      const ends = [fig.knot, fig.knot, fig.belt, fig.belt], seg = [0.1, 0.085, 0.06, 0.07], back = [-Math.cos(a.rot) * a.face, -Math.sin(a.rot) * a.face];
+      const ends = [fig.knot, fig.knot, fig.belt, fig.belt], seg = [0.12, 0.1, 0.07, 0.085], back = [-Math.cos(a.rot) * a.face, -Math.sin(a.rot) * a.face];
       if (!a.tails) a.tails = ends.map((p, i) => Array.from({ length: 4 }, (_, j) => [p[0] + back[0] * j * seg[i] * s, p[1] + back[1] * j * seg[i] * s]));
       a.tails.forEach((t, i) => {
         t[0] = ends[i].slice(); const wave = Math.sin(time * 7 + i * 1.9 + a.ph) * 0.35 + (i % 2 ? 0.42 : -0.18), bx = back[0] - back[1] * wave * a.face, by = back[1] + back[0] * wave * a.face;
@@ -211,7 +222,7 @@
 
       // tàn ảnh khi bay và vệt kiếm khi chém
       for (const q of a.ghosts) q.t += dt; while (a.ghosts.length && a.ghosts[0].t > 0.2) a.ghosts.shift();
-      if (a.state === 'fly' && (!a.ghosts.length || a.ghosts[a.ghosts.length - 1].t > 0.045)) a.ghosts.push({ f: fig, t: 0 });
+      if ((a.state === 'fly' || a.state === 'run') && (!a.ghosts.length || a.ghosts[a.ghosts.length - 1].t > 0.045)) a.ghosts.push({ f: fig, t: 0 });
       for (const q of a.tips) q.t += dt; while (a.tips.length && a.tips[0].t > 0.16) a.tips.shift();
       if (a.state === 'fly' && a.fly.cut && a.t / a.dur > 0.42) a.tips.push({ a: fig.sw2[2], b: fig.sw2[3], t: 0 });
       a.fig = fig;

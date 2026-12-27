@@ -3,9 +3,9 @@
   'use strict';
 
   const at = (S, key) => S.STYLES.findIndex((s) => s.key === key);
-  // [khoá, tên, các con vẽ trong hình nhỏ]; g = bảy màu, n = neon, l = vây dài, b = chim én, j = ninja, s = nhện
+  // [khoá, tên, các con vẽ trong hình nhỏ]; g = bảy màu, n = neon, l = vây dài, b = chim én, j = ninja, s = Bạch Tơ
   const FLOCKS = [['guppy', 'Bảy màu', [['g', 0]]], ['neon', 'Neon', [['n']]], ['mix', 'Trộn', [['g', at(Guppy, 'mosaic')], ['n']]], ['long', 'Vây dài', [['l', 0]]], ['bird', 'Chim én', [['b']]]];
-  const SOLOS = [['ninja', 'Ninja', [['j']]], ['spider', 'Nhện Bông', [['s']]]];
+  const SOLOS = [['ninja', 'Ninja', [['j']]], ['spider', 'Bạch Tơ', [['s']]]];
   const isSolo = () => SOLOS.some((x) => x[0] === st.species);
   const FISH_ACTS = [['feed', 'Cho ăn'], ['bait', 'Dán mồi'], ['clear', 'Gỡ mồi'], ['trick', 'Xếp hình']];
   const ACTS = { ninja: [['skill', 'Phân thân']], spider: [['skill', 'Thả dây trêu'], ['net', 'Bắn tơ']] };
@@ -119,8 +119,8 @@
     });
   }
   function hero(g, W, H, t, who) {
-    if (who === 's') { Spider.paint(g, { x: W / 2, y: H * 0.14, s: H * 0.88, rot: Math.sin(t * 4) * 0.22, pose: 'sit', t, tongue: t > 0, look: [0.3, 0.1] }); return; }
-    const s = H * 1.2, f = Ninja.solve(Ninja.POSES.lunge, W / 2, H * 0.72 + Math.sin(t * 5) * H * 0.02, 0, 1, s);
+if (who === 's') { Spider.paint(g, { x: W / 2 + H * 0.12, y: H * 0.06, s: H * 0.98, rot: 0.12 + Math.sin(t * 4) * 0.12, pose: t > 0 ? 'fly' : 'swing', t: t || 0.3, wind: [-0.96, 0.28] }); return; }
+    const s = H * 1.12, f = Ninja.solve(Ninja.POSES.lunge, W / 2, H * 0.74 + Math.sin(t * 5) * H * 0.02, 0, 1, s);
     const tail = (p, dy) => [0, 1, 2, 3].map((i) => [p[0] - i * s * 0.09, p[1] + (dy * i * 0.03 + Math.sin(t * 7 - i) * 0.012 * i) * s]);
     Ninja.paint(g, f, [tail(f.knot, -1), tail(f.knot, 1), tail(f.belt, -1).slice(0, 3), tail(f.belt, 0.6).slice(0, 3)], false);
   }
