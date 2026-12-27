@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('fishHost', {
   onFeed: (fn) => ipcRenderer.on('feed', (_e, x) => fn(x)),
   onTrick: (fn) => ipcRenderer.on('trick', () => fn()),
   onBait: (fn) => ipcRenderer.on('bait', (_e, mode) => fn(mode)),
-  onJutsu: (fn) => ipcRenderer.on('jutsu', () => fn()),
+  onSkill: (fn) => ipcRenderer.on('skill', (_e, name) => fn(name)),
   grab: (on) => ipcRenderer.send('grab', on),
   icon: (dataUrl) => ipcRenderer.send('icon', dataUrl),
 });

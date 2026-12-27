@@ -7,7 +7,7 @@
   const cv = document.getElementById('fish');
   const layer = document.getElementById('fx');
   const R = Neon.createRenderer(cv);
-  const nin = Ninja.create(document.getElementById('nin'));
+  const nin = Ninja.create(document.getElementById('nin')), spi = Spider.create(document.getElementById('spi'));
   const STRIDE = R.STRIDE, TOP = R.TOP_FIRST, BIRD = R.BIRD_FIRST;
   const isBird = (f) => f.v >= BIRD;
   const isTop = (f) => f.v >= TOP;                 // cá vây dài: nhìn từ trên, xoay đủ mọi hướng
@@ -17,7 +17,8 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const rand = (a, b) => a + Math.random() * (b - a);
 
-  const cfg = { count: +qs.get('count') || 16, size: +qs.get('size') || 24, species: qs.get('species') || 'guppy', style: qs.get('style') || 'all', long: qs.get('long') || 'xanh', quiet: qs.get('quiet') === '1', ninja: qs.get('ninja') === '1' };
+  const cfg = { count: +qs.get('count') || 16, size: +qs.get('size') || 24, species: qs.get('species') || 'guppy', style: qs.get('style') || 'all', long: qs.get('long') || 'xanh', quiet: qs.get('quiet') === '1' };
+  const solo = () => cfg.species === 'ninja' || cfg.species === 'spider';      // chọn nhân vật thì không có cá
   const still = qs.get('still') === '1';         // xem tĩnh một con để soi hình vẽ
   if (!host) document.body.classList.add(qs.get('bg') === 'light' ? 'demo-light' : 'demo');
 
@@ -389,6 +390,7 @@
   }
 
   function feed(x) {
+    if (solo()) return;
     const near = C.inside && !cfg.quiet;          // đang không làm phiền thì thả mồi ở chỗ đàn cá, không ở con trỏ
     const cx = x !== undefined ? x : near ? C.x : cfg.quiet ? T.x : rand(W * 0.3, W * 0.7);
     const y0 = x !== undefined ? 8 : near ? Math.max(8, C.y - 30) : cfg.quiet ? Math.max(8, T.y - 30) : 8;
@@ -414,6 +416,7 @@
     C.inside = C.has && C.x >= 0 && C.x <= W && C.y >= 0 && C.y <= H;
     if (wary > 0) wary -= dt;
     if (summon > 0) summon -= dt;
+    if (solo()) return;
     if (C.inside && !cfg.quiet && !drag) {
       const gs = detectGesture();
       if (gs) {   // được gọi: hết sợ, cả đàn ùa lại chỗ con trỏ
@@ -630,7 +633,16 @@
   }
 
   let last = performance.now();
-  function stepNinja(dt) { nin.update(dt, { W, H, dpr, size: cfg.size, cx: C.x, cy: C.y, inside: C.inside, quiet: cfg.quiet }); nin.draw(); }
+  function stepSolo(dt) {
+    const env = { W, H, dpr, size: cfg.size, cx: C.x, cy: C.y, inside: C.inside, quiet: cfg.quiet, speed: C.speed };
+    for (const who of [nin, spi]) { who.update(dt, env); who.draw(); }
+  }
+  // đổi giữa đàn và nhân vật: nhân vật ra thì cá, mồi, bong bóng đều dọn sạch
+  function cast() {
+    nin.set(cfg.species === 'ninja' && !still); spi.set(cfg.species === 'spider' && !still);
+    if (solo()) { bait('clear'); for (const list of [food, crumbs, bubbles]) { for (const p of list) p.el.remove(); list.length = 0; } if (Fm.active) endTrick(20); show.left = 0; }
+    setCount(still ? 1 : solo() ? 0 : cfg.count);
+  }
   function frame(now) {
     window.__frames = (window.__frames || 0) + 1;
     const dt = clamp((now - last) / 1000, 0.001, 0.05);
@@ -641,7 +653,7 @@
     } else update(dt);
     updateGrab();
     render();
-    stepNinja(dt);
+    stepSolo(dt);
     requestAnimationFrame(frame);
   }
 
@@ -653,6 +665,7 @@
   // mode: undefined = dán tại con trỏ, 'auto' = tự chọn chỗ trống xa con trỏ (gọi từ menu), 'clear' = gỡ hết
   function bait(mode) {
     if (mode === 'clear') { for (const b of baits.slice()) removeBait(b); return; }
+    if (solo()) return;
     if (mode !== 'auto' && C.has && C.x >= 0 && C.x <= W && C.y >= 0 && C.y <= H) { addBait(C.x, C.y); return; }
     let best = null, bs = -1;
     for (let i = 0; i < 12; i++) {
@@ -666,31 +679,30 @@
   let baking = 0;
   function applyConfig(nc) {
     if (nc.size && +nc.size !== cfg.size) { cfg.size = +nc.size; S = cfg.size / 38; clearTimeout(baking); baking = setTimeout(() => R.bake(cfg.size * 1.16 * dpr), 160); }   // đang kéo thì chỉ phóng hình cũ, dừng tay mới vẽ lại cho nét
-    if ((nc.species && nc.species !== cfg.species) || (nc.style && nc.style !== cfg.style) || (nc.long && nc.long !== cfg.long)) { cfg.species = nc.species || cfg.species; cfg.long = nc.long || cfg.long; cfg.style = nc.style || cfg.style; dressAll(); }
-    if (nc.count && +nc.count !== cfg.count) { cfg.count = +nc.count; setCount(cfg.count); }
+    if ((nc.species && nc.species !== cfg.species) || (nc.style && nc.style !== cfg.style) || (nc.long && nc.long !== cfg.long)) { cfg.species = nc.species || cfg.species; cfg.long = nc.long || cfg.long; cfg.style = nc.style || cfg.style; if (solo() || !fish.length) bag = []; else dressAll(); cast(); }
+    if (nc.count && +nc.count !== cfg.count) { cfg.count = +nc.count; if (!solo()) setCount(cfg.count); }
     if ('quiet' in nc && !!nc.quiet !== cfg.quiet) { cfg.quiet = !!nc.quiet; summon = 0; trail.length = 0; T.timer = 0; if (!cfg.quiet) nextTrick = Math.max(nextTrick, 8); }
-    if ('ninja' in nc) { cfg.ninja = !!nc.ninja; nin.set(cfg.ninja); }
     if ('show' in nc && !!nc.show !== show.cont) { show.cont = !!nc.show; if (show.cont) { if (!Fm.active) nextTrick = 0.5; } else show.left = 0; }
   }
 
+  function skill(name) { if (name === 'net') spi.net(); else if (cfg.species === 'spider') spi.tease(); else nin.jutsu(); }
   if (host) {
     host.onCursor(setCursor);
     host.onConfig(applyConfig);
     host.onFeed((x) => feed(x));
-    host.onTrick(showNow);
+    host.onTrick(() => { if (!solo()) showNow(); });
     host.onBait(bait);
-    host.onJutsu(() => nin.jutsu());
+    host.onSkill(skill);
     host.icon(Neon.renderIcon(1024).toDataURL('image/png'));
   } else {
     window.addEventListener('mousemove', (e) => setCursor(e.clientX, e.clientY));
     window.addEventListener('mouseleave', () => { C.x = C.y = -9999; });
     window.addEventListener('click', (e) => feed(e.clientX));
-    window.addEventListener('keydown', (e) => { if (e.key === 'h') showNow(); if (e.key === 'b') bait(); if (e.key === 'n') nin.jutsu(); });
+    window.addEventListener('keydown', (e) => { if (e.key === 'h') showNow(); if (e.key === 'b') bait(); if (e.key === 'n') skill(); });
   }
 
-  window.__school = { nin, stepNinja, cfg, baits, bait, addBait, meanRad, fish, C, T, feed, applyConfig, setCursor, food, Fm, show, showNow, gesture: () => ({ summon, last: lastGesture }), trick: startTrick, icon: () => Neon.renderIcon(256), step: (n) => { for (let i = 0; i < n; i++) update(1 / 60); render(); } };
+  window.__school = { nin, spi, stepSolo, cfg, baits, bait, addBait, meanRad, fish, C, T, feed, applyConfig, setCursor, food, Fm, show, showNow, gesture: () => ({ summon, last: lastGesture }), trick: startTrick, icon: () => Neon.renderIcon(256), step: (n) => { for (let i = 0; i < n; i++) update(1 / 60); render(); } };
 
-  setCount(still ? 1 : cfg.count);
-  nin.set(cfg.ninja && !still);
+  cast();
   requestAnimationFrame(frame);
 })();
