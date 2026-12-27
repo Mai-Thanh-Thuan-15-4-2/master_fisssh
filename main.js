@@ -41,6 +41,7 @@ let cfg = { count: 16, size: 24, display: 0, show: false, species: 'guppy', styl
 try { cfg = Object.assign(cfg, JSON.parse(fs.readFileSync(cfgPath, 'utf8'))); } catch (_) { /* lần chạy đầu */ }
 if (cfg.ninja) cfg.species = 'ninja';      // bản trước bật ninja bằng công tắc riêng
 delete cfg.ninja;
+if (cfg.species === 'bachto') { cfg.species = 'spider'; saveCfg(); }
 function saveCfg() {
   try { fs.mkdirSync(path.dirname(cfgPath), { recursive: true }); fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2)); } catch (_) { /* bỏ qua */ }
 }
@@ -134,7 +135,7 @@ ipcMain.on('icon', (_e, dataUrl) => {
 // ───────── khay hệ thống ─────────
 function loginOpts() { return MAC || app.isPackaged ? {} : { path: process.execPath, args: [`"${app.getAppPath()}"`] }; }
 function nextSpecies() { cfg.species = SPECIES[(SPECIES.indexOf(cfg.species) + 1) % SPECIES.length]; pushConfig(); }
-function skill() { if (cfg.species !== 'ninja' && cfg.species !== 'spider') { cfg.species = 'ninja'; pushConfig(); } if (win) win.webContents.send('skill'); }   // đang là cá thì gọi ninja ra luôn
+function skill() { if (!['ninja', 'spider'].includes(cfg.species)) { cfg.species = 'ninja'; pushConfig(); } if (win) win.webContents.send('skill'); }   // đang là cá thì gọi ninja ra luôn
 function toggleQuiet() { cfg.quiet = !cfg.quiet; pushConfig(); }
 function pushConfig() { saveCfg(); if (win) win.webContents.send('config', cfg); if (panel) panel.webContents.send('state', panelState()); buildMenu(); }
 function setHidden(on) { hidden = on; if (win) { if (hidden) win.hide(); else win.showInactive(); } raisePanel(); buildMenu(); }
@@ -199,7 +200,7 @@ ipcMain.on('panel:act', (_e, name) => {
   else if (name === 'clear') win.webContents.send('bait', 'clear');
   else if (name === 'trick') win.webContents.send('trick');
   else if (name === 'skill') skill();
-  else if (name === 'net') win.webContents.send('skill', 'net');
+  else if (name === 'net' || name === 'rescue') win.webContents.send('skill', name);
 });
 ipcMain.on('panel:close', () => { if (panel) panel.close(); });
 
@@ -235,6 +236,7 @@ app.whenReady().then(() => {
     const peek = () => win.webContents.executeJavaScript('(() => { const s = window.__school; return (s.Fm.active ? s.Fm.name : "-") + "/" + s.show.left; })()');
     setTimeout(async () => {
       const log = [];
+      process.once('unhandledRejection', (e) => { console.log('SELFTEST HONG sau', log.length, 'buoc |', log.join(' | '), '|', e.message); app.quit(); });
       const q0 = cfg.quiet;
       for (let i = 0; i < 2; i++) { toggleQuiet(); await sleep(200); log.push('quiet=' + await win.webContents.executeJavaScript('window.__school.cfg.quiet')); }
       log.push('phim-D=' + globalShortcut.isRegistered('Control+Alt+D') + ' giu-nguyen=' + (cfg.quiet === q0));
@@ -293,9 +295,10 @@ app.whenReady().then(() => {
       log.push('ninja: ca=' + await see('s.fish.length') + ' ninja=' + await see('s.nin.actors.length') + ' cao=' + panel.getBounds().height);
       let most = 0; await tap('[data-act=skill]'); for (let i = 0; i < 12; i++) { await sleep(150); most = Math.max(most, await see('s.nin.actors.length')); } log.push('phan than=' + most + ' phim-N=' + globalShortcut.isRegistered('Control+Alt+N'));
       await tap('input[name=species][value="spider"]'); await sleep(900);
-      log.push('nhen: ca=' + await see('s.fish.length') + ' ninja=' + await see('s.nin.actors.length') + ' nhen=' + await see('s.spi.on'));
+      log.push('spider: ca=' + await see('s.fish.length') + ' ninja=' + await see('s.nin.actors.length') + ' spider=' + await see('s.spi.on'));
       await tap('[data-act=net]'); log.push('luoi=' + await see('s.spi.nets.length')); await tap('[data-act=skill]');
       let sat = false; for (let i = 0; i < 30 && !sat; i++) { await sleep(150); sat = await see('s.spi.state.state === "sit"'); } log.push('tha day=' + sat);
+      await tap('[data-act=rescue]'); let got = 0; for (let i = 0; i < 100 && !got; i++) { await sleep(150); got = await see('s.spi.rescued'); } log.push('cuu nguoi=' + got);
       const shotPanel = (argv.find((a) => a.startsWith('--shot-panel=')) || '').slice(13);
       if (shotPanel) fs.writeFileSync(shotPanel, (await panel.webContents.capturePage()).toPNG());
       const pb = panel.getBounds(), wa0 = screen.getDisplayMatching(pb).workArea;

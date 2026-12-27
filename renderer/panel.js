@@ -3,12 +3,12 @@
   'use strict';
 
   const at = (S, key) => S.STYLES.findIndex((s) => s.key === key);
-  // [khoá, tên, các con vẽ trong hình nhỏ]; g = bảy màu, n = neon, l = vây dài, b = chim én, j = ninja, s = Bạch Tơ
+  // [khoá, tên, các con vẽ trong hình nhỏ]; g = bảy màu, n = neon, l = vây dài, b = chim én, j = ninja, s = Spider-Man
   const FLOCKS = [['guppy', 'Bảy màu', [['g', 0]]], ['neon', 'Neon', [['n']]], ['mix', 'Trộn', [['g', at(Guppy, 'mosaic')], ['n']]], ['long', 'Vây dài', [['l', 0]]], ['bird', 'Chim én', [['b']]]];
-  const SOLOS = [['ninja', 'Ninja', [['j']]], ['spider', 'Bạch Tơ', [['s']]]];
+  const SOLOS = [['ninja', 'Ninja', [['j']]], ['spider', 'Spider-Man', [['s']]]];
   const isSolo = () => SOLOS.some((x) => x[0] === st.species);
   const FISH_ACTS = [['feed', 'Cho ăn'], ['bait', 'Dán mồi'], ['clear', 'Gỡ mồi'], ['trick', 'Xếp hình']];
-  const ACTS = { ninja: [['skill', 'Phân thân']], spider: [['skill', 'Thả dây trêu'], ['net', 'Bắn tơ']] };
+  const ACTS = { ninja: [['skill', 'Phân thân']], spider: [['rescue', 'Cứu Mây'], ['skill', 'Thả dây trêu'], ['net', 'Bắn tơ']] };
   const STYLES = [['all', 'Đủ màu', [['g', 1], ['g', 2], ['g', 3]]]].concat(Guppy.STYLES.map((s, i) => [s.key, s.label, [['g', i]]]));
   const gold = at(LongFin, 'gold');
   const LONGS = LongFin.STYLES.map((s, i) => [s.key, s.label, [['l', i]]]);
@@ -41,6 +41,7 @@
   function nameColor(k) { const el = $('.color .top span'); if (el) el.textContent = colorName(k); }
 
   function render(next) {
+    if (next.species === 'bachto') next = Object.assign({}, next, { species: 'spider' });
     if (dragging) next = Object.assign({}, next, { [dragging]: st[dragging] });   // đang kéo thì đừng để số cũ dội về làm giật tay kéo
     st = Object.assign({}, st, next);
     const c = colors(), kind = c ? c[0] : '';
@@ -108,7 +109,7 @@
     if (!W) return;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
-    const list = arts.get(cv.dataset.art); if (list[0][0] === 'j' || list[0][0] === 's') { hero(g, W, H, t, list[0][0]); return; }
+    const list = arts.get(cv.dataset.art); if ('js'.includes(list[0][0])) { hero(g, W, H, t, list[0][0]); return; }
     const L = Math.floor(Math.min(W * 0.94 / 1.76, H / 0.96) * (list.length > 1 ? 0.68 : 1));
     list.forEach((a, n) => {
       const pose = a[0] === 'b' ? Math.round((1 - Math.cos(t * 9)) / 2 * (Swallow.POSES - 1)) : 0;
@@ -119,7 +120,7 @@
     });
   }
   function hero(g, W, H, t, who) {
-if (who === 's') { Spider.paint(g, { x: W / 2 + H * 0.12, y: H * 0.06, s: H * 0.98, rot: 0.12 + Math.sin(t * 4) * 0.12, pose: t > 0 ? 'fly' : 'swing', t: t || 0.3, wind: [-0.96, 0.28] }); return; }
+    if (who === 's') { Spider.paint(g, { x: W / 2 + H * 0.12, y: H * 0.06, s: H * 0.98, rot: 0.12 + Math.sin(t * 4) * 0.12, pose: t > 0 ? 'fly' : 'swing', t: t || 0.3, wind: [-0.96, 0.28] }); return; }
     const s = H * 1.12, f = Ninja.solve(Ninja.POSES.lunge, W / 2, H * 0.74 + Math.sin(t * 5) * H * 0.02, 0, 1, s);
     const tail = (p, dy) => [0, 1, 2, 3].map((i) => [p[0] - i * s * 0.09, p[1] + (dy * i * 0.03 + Math.sin(t * 7 - i) * 0.012 * i) * s]);
     Ninja.paint(g, f, [tail(f.knot, -1), tail(f.knot, 1), tail(f.belt, -1).slice(0, 3), tail(f.belt, 0.6).slice(0, 3)], false);

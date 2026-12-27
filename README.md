@@ -4,7 +4,7 @@
 
 *A tiny school of fish (or swallows) that swims across your desktop, for Windows and macOS.*
 
-![Ninja và Bạch Tơ](docs/nhan-vat.png)
+![Ninja và Spider-Man](docs/nhan-vat.png)
 
 ![Bảng tùy chọn](docs/bang-tuy-chon.png)
 
@@ -15,7 +15,7 @@
 - Lắc chuột để rắc thức ăn, vẽ vòng tròn để gọi cá lại, dán cục mồi cho cá rỉa.
 - Hai nhân vật đi một mình, chọn vào thì cá nghỉ:
   - **Ninja** chạy vòng quanh bốn cạnh màn hình, leo cả tường lẫn trần, nhảy qua lại: lộn nhào, chém, ném phi tiêu, biến khói, phân thân.
-  - **Bạch Tơ**, võ sĩ đu tơ: bám nhiều sợi cùng lúc, giăng mạng rồi bắn mình đi, lâu lâu ngồi xích đu tơ thả xuống trêu con trỏ.
+  - **Spider-Man**, võ sĩ đu tơ: bám nhiều sợi cùng lúc, giăng mạng rồi bắn mình đi, lâu lâu ngồi xích đu tơ thả xuống trêu con trỏ hoặc dùng võng tơ cứu Mây, ôm cô ấy đu qua, hạ xuống an toàn rồi vẫy chào.
 - Chế độ **Không làm phiền**: đàn cá và nhân vật tránh xa con trỏ.
 - Bảng tùy chọn nhỏ gọn: bấm là đổi ngay, kéo để chỉnh số lượng và kích thước.
 
@@ -57,7 +57,7 @@ Bấm biểu tượng cá để mở bảng tùy chọn: cạnh đồng hồ tr�
 | `Ctrl+Alt+D` | `Control+Option+D` | Bật, tắt Không làm phiền |
 | `Ctrl+Alt+B` | `Control+Option+B` | Dán cục mồi tại con trỏ (giữ chuột trái để kéo đi) |
 | `Ctrl+Alt+H` | `Control+Option+H` | Xếp hình, bấm tiếp để đổi hình |
-| `Ctrl+Alt+N` | `Control+Option+N` | Ra chiêu: ninja phân thân, Bạch Tơ thả dây trêu |
+| `Ctrl+Alt+N` | `Control+Option+N` | Ra chiêu: ninja phân thân, Spider-Man thả dây trêu |
 
 ## Phát triển
 
@@ -65,13 +65,15 @@ Bấm biểu tượng cá để mở bảng tùy chọn: cạnh đồng hồ tr�
 |---|---|
 | `npm start` | Chạy ứng dụng |
 | `npm run selftest` | Tự kiểm tra trong ứng dụng thật rồi thoát (tắt bản đang chạy trước) |
+| `npm run test:rescue` | Kiểm tra một Người Nhện, chuỗi giải cứu và xuất video xem thử |
 | `npm run web` | Xem thử đàn cá trong trình duyệt ở http://localhost:5177 |
 | `npm run dist` | Đóng gói cho hệ điều hành đang dùng, kết quả nằm trong `dist/` |
 
 - `main.js`: cửa sổ, biểu tượng khay, phím tắt, bảng tùy chọn.
 - `renderer/app.js`: cách đàn bơi, xếp hình, ăn mồi, tránh chuột.
 - `renderer/neon.js`: bộ vẽ WebGL2. `guppy.js`, `longfin.js`, `swallow.js`: nét vẽ từng loài.
-- `renderer/ninja.js`, `renderer/spider.js`: hai nhân vật, từ cách vẽ tới cách di chuyển.
+- `renderer/ninja.js`, `renderer/spider.js`: tạo hình các nhân vật.
+- `renderer/web-hero.js`: chuyển động đu tơ và chuỗi cứu Mây của Spider-Man; `renderer/girl.js`: tạo hình và biểu cảm của Mây.
 - `renderer/panel.*`: bảng tùy chọn.
 
 Phát hành bản mới: đẩy một thẻ phiên bản, GitHub tự đóng gói cho cả hai hệ điều hành và đưa lên Releases.

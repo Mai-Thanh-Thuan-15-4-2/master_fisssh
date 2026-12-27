@@ -10,6 +10,7 @@
     "shortcut": "electron . --make-shortcut",
     "web": "node tools/serve.js",
     "selftest": "electron . --selftest --quick",
+    "test:rescue": "electron tools/test-spider-rescue.cjs",
     "dist": "electron-builder --publish never"
   },
   "devDependencies": {

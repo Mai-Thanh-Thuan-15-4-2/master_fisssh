@@ -18,7 +18,8 @@
   const rand = (a, b) => a + Math.random() * (b - a);
 
   const cfg = { count: +qs.get('count') || 16, size: +qs.get('size') || 24, species: qs.get('species') || 'guppy', style: qs.get('style') || 'all', long: qs.get('long') || 'xanh', quiet: qs.get('quiet') === '1' };
-  const solo = () => cfg.species === 'ninja' || cfg.species === 'spider';      // chọn nhân vật thì không có cá
+  if (cfg.species === 'bachto') cfg.species = 'spider';
+  const solo = () => ['ninja', 'spider'].includes(cfg.species);      // chọn nhân vật thì không có cá
   const still = qs.get('still') === '1';         // xem tĩnh một con để soi hình vẽ
   if (!host) document.body.classList.add(qs.get('bg') === 'light' ? 'demo-light' : 'demo');
 
@@ -678,6 +679,7 @@
   }
   let baking = 0;
   function applyConfig(nc) {
+    if (nc.species === 'bachto') nc = Object.assign({}, nc, { species: 'spider' });
     if (nc.size && +nc.size !== cfg.size) { cfg.size = +nc.size; S = cfg.size / 38; clearTimeout(baking); baking = setTimeout(() => R.bake(cfg.size * 1.16 * dpr), 160); }   // đang kéo thì chỉ phóng hình cũ, dừng tay mới vẽ lại cho nét
     if ((nc.species && nc.species !== cfg.species) || (nc.style && nc.style !== cfg.style) || (nc.long && nc.long !== cfg.long)) { cfg.species = nc.species || cfg.species; cfg.long = nc.long || cfg.long; cfg.style = nc.style || cfg.style; if (solo() || !fish.length) bag = []; else dressAll(); cast(); }
     if (nc.count && +nc.count !== cfg.count) { cfg.count = +nc.count; if (!solo()) setCount(cfg.count); }
@@ -685,7 +687,11 @@
     if ('show' in nc && !!nc.show !== show.cont) { show.cont = !!nc.show; if (show.cont) { if (!Fm.active) nextTrick = 0.5; } else show.left = 0; }
   }
 
-  function skill(name) { if (name === 'net') spi.net(); else if (cfg.species === 'spider') spi.tease(); else nin.jutsu(); }
+  function skill(name) {
+    if (cfg.species === 'spider') {
+      if (name === 'rescue') spi.rescue(); else if (name === 'net') spi.net(); else spi.tease();
+    } else if (cfg.species === 'ninja' && !name) nin.jutsu();
+  }
   if (host) {
     host.onCursor(setCursor);
     host.onConfig(applyConfig);
