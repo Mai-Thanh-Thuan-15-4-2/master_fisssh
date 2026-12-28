@@ -76,11 +76,11 @@
   }
   function paint(g, f, tails, ghost) {
     if (ghost && f.shade) { g.fillStyle = INK; g.fill(f.shade); return; }      // tàn ảnh: dựng hình một lần rồi dùng lại
-    const s = f.s, items = [], put = (q, c) => items.push([q, c || INK]);
-    const add = (a, b, ra, rb, c) => { const q = new Path2D(); limb(q, a, b, ra * s, rb * s); put(q, c); };
-    const sword = (b) => { const [q, h, c] = swordPath(b, s); put(q, STEEL); put(h, RED); put(c); };
+    const s = f.s, rim = Math.max(.55, s * 0.045), items = [], halo = new Path2D(), edge = new Path2D(), put = (q, c) => items.push([q, c || INK]);
+    const add = (a, b, ra, rb, c) => { const q = new Path2D(); limb(q, a, b, ra * s, rb * s); put(q, c); if (!ghost) limb(halo, a, b, ra * s + rim / 2, rb * s + rim / 2); };
+    const sword = (b) => { if (f.bare) return; const [q, h, c] = swordPath(b, s); put(q, STEEL); put(h, RED); put(c); if (!ghost) for (const k of [q, h, c]) edge.addPath(k); };
     const arm = (a) => { add(a[0], a[1], 0.044, 0.035); add(a[1], a[2], 0.035, 0.032); };
-    if (!ghost) for (const [k, t] of (tails || []).entries()) put(ribbon(t, s * (k < 2 ? 0.018 : 0.02), s * (k < 2 ? 0.042 : 0.036)), RED);
+    if (!ghost) for (const [k, t] of (tails || []).entries()) { const q = ribbon(t, s * (k < 2 ? 0.018 : 0.02), s * (k < 2 ? 0.042 : 0.036)); put(q, RED); edge.addPath(q); }
     sword(f.sw1); if (f.worn) sword(f.sw2);
     arm(f.arm1);
     for (const l of [f.leg1, f.leg2]) { add(l[0], l[1], 0.062, 0.05); add(l[1], l[2], 0.048, 0.032); add(l[2], l[3], 0.031, 0.022); }
@@ -88,17 +88,16 @@
     if (!f.worn) sword(f.sw2);
     arm(f.arm2);
     const hr = s * 0.17, head = new Path2D(); head.arc(f.head[0], f.head[1], hr, 0, TAU);
-    const all = new Path2D(); for (const q of items) all.addPath(q[0]);
-    if (ghost) { all.addPath(head); f.shade = all; g.fillStyle = INK; g.fill(all); return; }
+    if (ghost) { const all = new Path2D(); for (const q of items) all.addPath(q[0]); all.addPath(head); f.shade = all; g.fillStyle = INK; g.fill(all); return; }
 
-    const rim = Math.max(1.8, s * 0.045);
-    g.lineJoin = 'round'; g.strokeStyle = RIM; g.lineWidth = rim;   // viền sáng để vẫn thấy ninja trên nền tối
-    g.stroke(all);
-    for (const [q, c] of items) { if (c === STEEL) { g.strokeStyle = INK; g.lineWidth = Math.max(0.8, s * 0.018); g.stroke(q); } g.fillStyle = c; g.fill(q); }
+    // tay chân và đầu tô hình nở ra làm viền, nhẹ hơn kẻ nét nhiều lần; chỉ kiếm và dải lụa mới kẻ nét
+    g.lineJoin = 'bevel'; g.strokeStyle = RIM; g.lineWidth = rim;   // viền sáng để vẫn thấy ninja trên nền tối
+    g.stroke(edge); g.fillStyle = RIM; g.fill(halo);
+    for (const [q, c] of items) { if (c === STEEL) { g.strokeStyle = INK; g.lineWidth = Math.max(.3, s * 0.018); g.stroke(q); } g.fillStyle = c; g.fill(q); }
     // đai lưng đỏ
     g.save(); g.translate(f.hip[0], f.hip[1]); g.rotate(f.rot + f.lean * f.face); g.strokeStyle = RED; g.lineWidth = s * 0.042; g.beginPath(); g.moveTo(-0.064 * s, -0.024 * s); g.lineTo(0.064 * s, -0.024 * s); g.stroke(); g.restore();
     // đầu: vòng sáng tách khỏi thân, băng trán đỏ, khe mắt trắng, mắt tròn cau có
-    g.strokeStyle = RIM; g.lineWidth = rim; g.stroke(head); g.fillStyle = INK; g.fill(head);
+    g.fillStyle = RIM; g.beginPath(); g.arc(f.head[0], f.head[1], hr + rim / 2, 0, TAU); g.fill(); g.fillStyle = INK; g.fill(head);
     g.save(); g.translate(f.head[0], f.head[1]); g.rotate(f.rot + f.tilt * 0.35 * f.face); g.scale(hr * f.face, hr);
     g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.clip();
     g.strokeStyle = RED; g.lineWidth = 0.2; g.beginPath(); g.moveTo(-1.05, -0.3); g.quadraticCurveTo(0.1, -0.52, 1.05, -0.34); g.stroke();
@@ -110,6 +109,19 @@
     g.restore();
   }
 
+  // dải băng đầu (2) và đai lưng (2): dây mềm kéo theo sau; a cần rot, face, ph, tails
+  function flutter(a, fig, s, dt, time) {
+    const ends = [fig.knot, fig.knot, fig.belt, fig.belt], seg = [0.12, 0.1, 0.07, 0.085], back = [-Math.cos(a.rot) * a.face, -Math.sin(a.rot) * a.face];
+    if (!a.tails) a.tails = ends.map((p, i) => Array.from({ length: 4 }, (_, j) => [p[0] + back[0] * j * seg[i] * s, p[1] + back[1] * j * seg[i] * s]));
+    a.tails.forEach((t, i) => {
+      t[0] = ends[i].slice(); const wave = Math.sin(time * 7 + i * 1.9 + a.ph) * 0.35 + (i % 2 ? 0.42 : -0.18), bx = back[0] - back[1] * wave * a.face, by = back[1] + back[0] * wave * a.face;
+      for (let j = 1; j < 4; j++) {
+        t[j][0] += bx * s * dt * 2.4; t[j][1] += by * s * dt * 2.4 + 26 * dt;
+        const dx = t[j][0] - t[j - 1][0], dy = t[j][1] - t[j - 1][1], d = Math.hypot(dx, dy) || 1, L = seg[i] * s; t[j][0] = t[j - 1][0] + dx / d * L; t[j][1] = t[j - 1][1] + dy / d * L;
+      }
+    });
+  }
+
   // ───────── vị trí bám cạnh: e = 0 dưới, 1 trái, 2 trên, 3 phải; u = toạ độ dọc theo cạnh ─────────
   const ROT = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
   function create(cv) {
@@ -118,9 +130,10 @@
     let actors = [], puffs = [], stars = [];
     const spot = (e, u, d) => (e === 0 ? [u, H - d] : e === 1 ? [d, u] : e === 2 ? [u, d] : [W - d, u]);
     const lenOf = (e) => (e % 2 ? H : W);
-    const size = () => 36 + env.size * 0.56;
+    const size = () => env.size * 1.2;
 
     function puff(x, y, k) {
+      k *= Math.min(1, size() / 40);
       for (let i = 0; i < 11; i++) { const a = rand(0, TAU), v = rand(14, 62) * k; puffs.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 18, r: rand(3.5, 7.5) * k, t: 0, max: rand(0.45, 0.85), c: Math.random() < 0.3 ? '112,118,130' : '214,219,227' }); }
     }
     function makeActor(e, u, clone) {
@@ -231,16 +244,7 @@ runStep(a, dt); a.ph += dt * 24; a.goal = runPose(a.ph); k = 34;
       else if (!pelvis || a.state !== 'fly') { const breathe = a.state === 'idle' ? Math.sin(time * 3 + a.ph) * 0.006 : 0; [a.x, a.y] = spot(a.e, a.u, (footOf(a.cur) + breathe) * s); }
       const fig = solve(a.cur, a.x, a.y, a.rot, a.face, s);
 
-      // dải băng đầu (2) và đai lưng (2): dây mềm kéo theo sau
-      const ends = [fig.knot, fig.knot, fig.belt, fig.belt], seg = [0.12, 0.1, 0.07, 0.085], back = [-Math.cos(a.rot) * a.face, -Math.sin(a.rot) * a.face];
-      if (!a.tails) a.tails = ends.map((p, i) => Array.from({ length: 4 }, (_, j) => [p[0] + back[0] * j * seg[i] * s, p[1] + back[1] * j * seg[i] * s]));
-      a.tails.forEach((t, i) => {
-        t[0] = ends[i].slice(); const wave = Math.sin(time * 7 + i * 1.9 + a.ph) * 0.35 + (i % 2 ? 0.42 : -0.18), bx = back[0] - back[1] * wave * a.face, by = back[1] + back[0] * wave * a.face;
-        for (let j = 1; j < 4; j++) {
-          t[j][0] += bx * s * dt * 2.4; t[j][1] += by * s * dt * 2.4 + 26 * dt;
-          const dx = t[j][0] - t[j - 1][0], dy = t[j][1] - t[j - 1][1], d = Math.hypot(dx, dy) || 1, L = seg[i] * s; t[j][0] = t[j - 1][0] + dx / d * L; t[j][1] = t[j - 1][1] + dy / d * L;
-        }
-      });
+      flutter(a, fig, s, dt, time);
 
       // tàn ảnh khi bay và vệt kiếm khi chém
       for (const q of a.ghosts) q.t += dt; while (a.ghosts.length && a.ghosts[0].t > 0.2) a.ghosts.shift();
@@ -296,5 +300,5 @@ runStep(a, dt); a.ph += dt * 24; a.goal = runPose(a.ph); k = 34;
     return { set: toggle, update, draw, jutsu, get on() { return on; }, get actors() { return actors; }, get stars() { return stars; }, get hops() { return hops; } };
   }
 
-  window.Ninja = { create, POSES, runPose, solve, paint };
+  window.Ninja = { create, POSES, runPose, solve, paint, footOf, flutter, swordPath };
 })();

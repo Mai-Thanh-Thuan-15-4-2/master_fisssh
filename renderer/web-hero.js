@@ -26,7 +26,12 @@
 
   // ───────── tơ ─────────
   function lay(p, pts) { pts.forEach((q, i) => (q.length > 2 ? p.quadraticCurveTo(...q) : i ? p.lineTo(...q) : p.moveTo(...q))); }
-  function ink(g, p, al) { g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 1.5; g.strokeStyle = `rgba(62,66,104,${0.5 * al})`; g.stroke(p); g.lineWidth = 0.8; g.strokeStyle = `rgba(255,255,255,${al})`; g.stroke(p); }
+  const lineSizes = new WeakMap();
+  function ink(g, p, al) {
+    const core = clamp((lineSizes.get(g) || 64) * .008, .12, .65), rim = clamp(core * .35, .05, .18);
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = core + rim; g.strokeStyle = `rgba(62,66,104,${.28 * al})`; g.stroke(p);
+    g.lineWidth = core; g.strokeStyle = `rgba(255,255,255,${al})`; g.stroke(p);
+  }
   function thread(g, pts, al) { const p = new Path2D(); lay(p, pts); ink(g, p, al); }      // sợi mảnh: lõi trắng, mép sẫm để thấy trên mọi nền
   // gốc tơ bám vào mép màn hình: chân loe mềm như rễ, các sợi con toả ra hai bên rồi chụm dần vào dây chính
   const FAN = [-1, -0.5, 0.5, 1];      // gốc nhỏ nên chỉ cần bốn sợi con, nhiều hơn là rối
@@ -41,7 +46,7 @@
     const m = mid.filter((_, i) => i % 2 === 1); lay(p, m.map((c, i) => (i ? [(c[0] + m[i - 1][0]) / 2 + ux * 1.2, (c[1] + m[i - 1][1]) / 2 + uy * 1.2, ...c] : c)));      // một đường tơ ngang võng nhẹ
     ink(g, p, al * 0.85);
     const f = new Path2D(); lay(f, [at(-0.3, 0), [...at(-0.07, 0.2), ...at(0, 1)], [...at(0.07, 0.2), ...at(0.3, 0)]]); f.closePath();
-    g.lineWidth = 1; g.strokeStyle = `rgba(62,66,104,${0.4 * al})`; g.stroke(f); g.fillStyle = `rgba(255,255,255,${al})`; g.fill(f);
+    g.lineWidth = clamp((lineSizes.get(g) || 64) * .006, .12, .5); g.strokeStyle = `rgba(62,66,104,${0.28 * al})`; g.stroke(f); g.fillStyle = `rgba(255,255,255,${al})`; g.fill(f);
   }
 
   function create(cv, artwork) {
@@ -49,7 +54,7 @@
     const accent = artwork.accent || '47,224,181';
     const g = cv.getContext('2d');
     let on = false, dirty = false, env = null, W = 0, H = 0, a = null, lines = [], loose = [], nets = [], webs = [], time = 0, nextTease = 9, nextNet = 3, nextSling = 9, nextRescue = 14, rescue = null, rescued = 0, nextBump = 11, bumps = 0;
-    const size = () => 38 + env.size * 0.6;
+    const size = () => env.size * 1.2;
     // vùng được đu: đang không làm phiền thì ở bên rộng hơn của con trỏ
     function zone() {
       const m = size() * 0.8; if (!(env.quiet && env.inside)) return [m, W - m];
@@ -57,7 +62,7 @@
     }
     const cap = () => { const [lo, hi] = zone(); return clamp((hi - lo) * 0.8, 380, 560); };      // tốc độ cao nhất khi đu
     function set(state) { a.state = state; a.t = 0; }
-    function shoot(ax, ay, from, delay, dur) { lines.push({ ax: clamp(ax, 0, W), ay, from, t: -delay, dur, age: 0, r: rand(9, 13), jag: Array.from({ length: 7 }, () => rand(0.7, 1.15)), wob: rand(-1, 1) }); }
+    function shoot(ax, ay, from, delay, dur) { lines.push({ ax: clamp(ax, 0, W), ay, from, t: -delay, dur, age: 0, r: rand(9, 13) * Math.min(1, size() / 40), jag: Array.from({ length: 7 }, () => rand(0.7, 1.15)), wob: rand(-1, 1) }); }
     function drop() { for (const q of lines) if (q.t > q.dur * 0.5) { const h = tip(q); loose.push(Object.assign(q, { hx: h[0], hy: h[1], out: 0, drift: a.vx * 0.05 })); } lines = []; }
     const local = (x, y) => {
       if (a.spin) { const c = Math.cos(a.spin), n = Math.sin(a.spin), dy = y - .45; const px = x * c - dy * n; y = x * n + dy * c + .45; x = px; }
@@ -249,6 +254,7 @@
     }
     function draw() {
       if (!on && !dirty) return;
+      lineSizes.set(g, size());
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(env.dpr, 0, 0, env.dpr, 0, 0); g.globalAlpha = 1;
       dirty = on || loose.length > 0 || nets.length > 0 || webs.length > 0;
       for (const n of nets) net(n);
@@ -271,7 +277,7 @@
       }
       g.globalAlpha = a.alpha;
       if (a.state !== 'sit' && a.trail.length > 2) for (let i = 1; i < a.trail.length; i++) { const u = i / a.trail.length; g.strokeStyle = `rgba(${accent},${0.32 * u * a.alpha})`; g.lineWidth = s * 0.13 * u; g.lineCap = 'butt'; g.beginPath(); g.moveTo(a.trail[i - 1][0], a.trail[i - 1][1]); g.lineTo(a.trail[i][0], a.trail[i][1]); g.stroke(); }
-      if (a.state === 'sit') { const l = local(-0.21, 0.28), r = local(0.2, 0.28), sl = local(-0.14, 0.7), sr = local(0.14, 0.7); for (const [x, p, q] of [[-9, l, sl], [9, r, sr]]) { const o = { ax: a.sx + x * 3, ay: 0, r: 10, age: a.t, jag: [1, .8, 1.1, .9, 1.05, .8, 1] }; root(g, o, p[0], p[1], 1, W, H); thread(g, [[o.ax, 0], p, q], 1); } thread(g, [sl, [(sl[0] + sr[0]) / 2, (sl[1] + sr[1]) / 2 + s * 0.05, ...sr]], 1); }
+      if (a.state === 'sit') { const l = local(-0.21, 0.28), r = local(0.2, 0.28), sl = local(-0.14, 0.7), sr = local(0.14, 0.7); for (const [x, p, q] of [[-9, l, sl], [9, r, sr]]) { const o = { ax: a.sx + x * 3, ay: 0, r: Math.min(10, size() * .25), age: a.t, jag: [1, .8, 1.1, .9, 1.05, .8, 1] }; root(g, o, p[0], p[1], 1, W, H); thread(g, [[o.ax, 0], p, q], 1); } thread(g, [sl, [(sl[0] + sr[0]) / 2, (sl[1] + sr[1]) / 2 + s * 0.05, ...sr]], 1); }
       if (rescue) drawGirl();
       paint(g, { x: a.x, y: a.y, s, rot: a.rot, face: a.face, spin: a.spin, j: a.j, pose: a.state === 'sling' ? 'star' : a.state === 'hook' ? 'reach' : a.state, t: time, wind: a.wind, squash: a.state === 'stun' ? Math.exp(-a.t * 9) * Math.cos(a.t * 24) : 0, wink: a.nextBlink < 0 || (a.state === 'stun' && a.t < 1.9) || (a.state === 'sit' && Math.sin(a.t * 1.7) > 0.93), look: [look[0] / d * a.face, look[1] / d] });
       if (a.state === 'stun') {

@@ -13,13 +13,13 @@ const shotArg = argv.find((a) => a.startsWith('--shot='));
 const dbgArg = (argv.find((a) => a.startsWith('--dbg=')) || '').slice(6);
 
 // các giá trị bảng tùy chọn được phép đặt; khoá phải khớp với renderer/panel.js, guppy.js và longfin.js
-const SPECIES = ['guppy', 'neon', 'mix', 'long', 'bird', 'ninja', 'spider'];
+const SPECIES = ['guppy', 'neon', 'mix', 'long', 'bird', 'ninja', 'spider', 'duel'];
 const ALLOWED = {
   species: SPECIES,
   style: ['all', 'cauvong', 'dorong', 'xanhrong', 'dabao', 'luc', 'koi', 'tuxedo', 'mosaic', 'tim', 'camsoc', 'hong', 'den'],
   long: ['xanh', 'chanh', 'cam', 'hong', 'lam', 'tim', 'nhieu', 'gold'],
   count: { includes: (v) => Number.isInteger(v) && v >= 1 && v <= 60 },
-  size: { includes: (v) => Number.isInteger(v) && v >= 12 && v <= 64 },
+  size: { includes: (v) => Number.isInteger(v) && v >= 6 && v <= 64 },
   quiet: [true, false], show: [true, false],
 };
 
@@ -150,7 +150,7 @@ ipcMain.on('icon', (_e, dataUrl) => {
 // ───────── khay hệ thống ─────────
 function loginOpts() { return MAC || app.isPackaged ? {} : { path: process.execPath, args: [`"${app.getAppPath()}"`] }; }
 function nextSpecies() { cfg.species = SPECIES[(SPECIES.indexOf(cfg.species) + 1) % SPECIES.length]; pushConfig(); }
-function skill() { if (!['ninja', 'spider'].includes(cfg.species)) { cfg.species = 'ninja'; pushConfig(); } if (win) win.webContents.send('skill'); }   // đang là cá thì gọi ninja ra luôn
+function skill() { if (!['ninja', 'spider', 'duel'].includes(cfg.species)) { cfg.species = 'ninja'; pushConfig(); } if (win) win.webContents.send('skill'); }   // đang là cá thì gọi ninja ra luôn
 function toggleQuiet() { cfg.quiet = !cfg.quiet; pushConfig(); }
 function pushConfig() { saveCfg(); if (win) win.webContents.send('config', cfg); if (panel) panel.webContents.send('state', panelState()); buildMenu(); }
 function setHidden(on) { hidden = on; if (win) { if (hidden) win.hide(); else win.showInactive(); } raisePanel(); buildMenu(); }
@@ -216,7 +216,7 @@ ipcMain.on('panel:act', (_e, name) => {
   else if (name === 'clear') win.webContents.send('bait', 'clear');
   else if (name === 'trick') win.webContents.send('trick');
   else if (name === 'skill') skill();
-  else if (name === 'net' || name === 'rescue') win.webContents.send('skill', name);
+  else if (['net', 'rescue', 'again', 'final'].includes(name)) win.webContents.send('skill', name);
 });
 ipcMain.on('panel:close', () => { if (panel) panel.close(); });
 
@@ -316,6 +316,10 @@ app.whenReady().then(() => {
       await tap('[data-act=net]'); log.push('luoi=' + await see('s.spi.nets.length')); await tap('[data-act=skill]');
       let sat = false; for (let i = 0; i < 30 && !sat; i++) { await sleep(150); sat = await see('s.spi.state.state === "sit"'); } log.push('tha day=' + sat);
       await tap('[data-act=rescue]'); let got = 0; for (let i = 0; i < 100 && !got; i++) { await sleep(150); got = await see('s.spi.rescued'); } log.push('cuu nguoi=' + got);
+      await tap('input[name=species][value="duel"]'); await sleep(700);
+      log.push('dau: ca=' + await see('s.fish.length') + ' spider=' + await see('s.spi.on') + ' hoi=' + await see('s.duel.act'));
+      await tap('[data-act=skill]'); let team = 0, cut = 0; for (let i = 0; i < 90 && !(team && cut > 3); i++) { await sleep(100); team = Math.max(team, await see('s.duel.clones.length')); cut = Math.max(cut, await see('s.duel.ropes.filter((r) => r.out >= 0).length')); } log.push('phan than tran dau=' + team + ' to dut=' + cut);
+      await tap('[data-act=final]'); await sleep(400); log.push('nhat cuoi=' + await see('s.duel.act'));
       const shotPanel = (argv.find((a) => a.startsWith('--shot-panel=')) || '').slice(13);
       if (shotPanel) fs.writeFileSync(shotPanel, (await panel.webContents.capturePage()).toPNG());
       const pb = panel.getBounds(), wa0 = screen.getDisplayMatching(pb).workArea;

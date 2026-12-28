@@ -11,6 +11,7 @@
     "web": "node tools/serve.js",
     "selftest": "electron . --selftest --quick",
     "test:rescue": "electron tools/test-spider-rescue.cjs",
+    "test:duel": "electron tools/test-spider-duel.cjs",
     "dist": "electron-builder --publish never"
   },
   "devDependencies": {

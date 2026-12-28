@@ -152,7 +152,7 @@ app.whenReady().then(async () => {
   await win.loadFile(path.join(root, 'renderer/panel.html'), { query: { species: 'bachto' } });
   await ready(win, 'Boolean(document.querySelector("input[value=spider]:checked"))');
   const panel = await win.webContents.executeJavaScript('({ count: document.querySelectorAll(".solo input").length, duplicates: document.querySelectorAll("input[value=bachto]").length, rescue: document.querySelector("[data-act=rescue]")?.textContent === "Cứu Mây", flower: !!document.querySelector("[data-act=flower]") })');
-  check(panel.count === 2 && panel.duplicates === 0 && panel.rescue && !panel.flower, 'Panel consolidation failed');
+  check(panel.count === 3 && panel.duplicates === 0 && panel.rescue && !panel.flower, 'Panel consolidation failed');
   check(errors.length === 0, errors.join('\n'));
   console.log('PANEL_CHECKS', JSON.stringify(panel));
   console.log('SPIDER_RESCUE_OK');

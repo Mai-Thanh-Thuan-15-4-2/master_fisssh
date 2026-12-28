@@ -3,18 +3,18 @@
   'use strict';
 
   const at = (S, key) => S.STYLES.findIndex((s) => s.key === key);
-  // [khoá, tên, các con vẽ trong hình nhỏ]; g = bảy màu, n = neon, l = vây dài, b = chim én, j = ninja, s = Spider-Man
+  // [khoá, tên, các con vẽ trong hình nhỏ]; g = bảy màu, n = neon, l = vây dài, b = chim én, j = ninja, s = Spider-Man, d = ninja đấu Người Nhện
   const FLOCKS = [['guppy', 'Bảy màu', [['g', 0]]], ['neon', 'Neon', [['n']]], ['mix', 'Trộn', [['g', at(Guppy, 'mosaic')], ['n']]], ['long', 'Vây dài', [['l', 0]]], ['bird', 'Chim én', [['b']]]];
-  const SOLOS = [['ninja', 'Ninja', [['j']]], ['spider', 'Spider-Man', [['s']]]];
+  const SOLOS = [['ninja', 'Ninja', [['j']]], ['spider', 'Spider-Man', [['s']]], ['duel', 'Đấu Người Nhện', [['d']]]];
   const isSolo = () => SOLOS.some((x) => x[0] === st.species);
   const FISH_ACTS = [['feed', 'Cho ăn'], ['bait', 'Dán mồi'], ['clear', 'Gỡ mồi'], ['trick', 'Xếp hình']];
-  const ACTS = { ninja: [['skill', 'Phân thân']], spider: [['rescue', 'Cứu Mây'], ['skill', 'Thả dây trêu'], ['net', 'Bắn tơ']] };
+  const ACTS = { ninja: [['skill', 'Phân thân']], spider: [['rescue', 'Cứu Mây'], ['skill', 'Thả dây trêu'], ['net', 'Bắn tơ']], duel: [['again', 'Đấu lại'], ['skill', 'Phân thân'], ['final', 'Nhát cuối']] };
   const STYLES = [['all', 'Đủ màu', [['g', 1], ['g', 2], ['g', 3]]]].concat(Guppy.STYLES.map((s, i) => [s.key, s.label, [['g', i]]]));
   const gold = at(LongFin, 'gold');
   const LONGS = LongFin.STYLES.map((s, i) => [s.key, s.label, [['l', i]]]);
   LONGS.splice(gold, 0, ['nhieu', 'Dạ quang đủ màu', [['l', at(LongFin, 'hong')], ['l', 0], ['l', at(LongFin, 'lam')]]]);
   // [khoá, tên, nhỏ nhất, lớn nhất]; khớp với ALLOWED trong main.js
-  const SLIDERS = [['count', 'Số lượng', 1, 60], ['size', 'Kích thước', 12, 64]];
+  const SLIDERS = [['count', 'Số lượng', 1, 60], ['size', 'Kích thước', 6, 64]];
   const SWITCHES = [['quiet', 'Không làm phiền'], ['show', 'Xếp hình liên tục'], ['login', 'Khởi động cùng máy']];
 
   // mở bằng trình duyệt thì chạy với trạng thái giả để xem thử
@@ -32,7 +32,7 @@
   const slider = ([k, title, min, max]) => `<div class="row"><span id="s-${k}">${title}</span><input type="range" name="${k}" min="${min}" max="${max}" aria-labelledby="s-${k}"><output></output></div>`;
 
   $('.flock').innerHTML = group('species', FLOCKS, true);
-  $('.solo').innerHTML = `<div class="top">Nhân vật <span>đi một mình, không có cá</span></div>${group('species', SOLOS, true)}`;
+  $('.solo').innerHTML = `<div class="top">Nhân vật <span>không có cá</span></div>${group('species', SOLOS, true)}`;
   $('.rows').innerHTML = SLIDERS.map(slider).join('')
     + SWITCHES.map(([k, t]) => `<div class="row"><span id="s-${k}">${t}</span><button type="button" class="switch" role="switch" data-sw="${k}" aria-labelledby="s-${k}"><i></i></button></div>`).join('');
 
@@ -109,7 +109,7 @@
     if (!W) return;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
-    const list = arts.get(cv.dataset.art); if ('js'.includes(list[0][0])) { hero(g, W, H, t, list[0][0]); return; }
+    const list = arts.get(cv.dataset.art); if ('jsd'.includes(list[0][0])) { hero(g, W, H, t, list[0][0]); return; }
     const L = Math.floor(Math.min(W * 0.94 / 1.76, H / 0.96) * (list.length > 1 ? 0.68 : 1));
     list.forEach((a, n) => {
       const pose = a[0] === 'b' ? Math.round((1 - Math.cos(t * 9)) / 2 * (Swallow.POSES - 1)) : 0;
@@ -121,7 +121,8 @@
   }
   function hero(g, W, H, t, who) {
     if (who === 's') { Spider.paint(g, { x: W / 2 + H * 0.12, y: H * 0.06, s: H * 0.98, rot: 0.12 + Math.sin(t * 4) * 0.12, pose: t > 0 ? 'fly' : 'swing', t: t || 0.3, wind: [-0.96, 0.28] }); return; }
-    const s = H * 1.12, f = Ninja.solve(Ninja.POSES.lunge, W / 2, H * 0.74 + Math.sin(t * 5) * H * 0.02, 0, 1, s);
+    const two = who === 'd', s = H * (two ? 0.94 : 1.12), f = Ninja.solve(Ninja.POSES.lunge, two ? W / 2 - H * 0.62 : W / 2, H * 0.74 + Math.sin(t * 5) * H * 0.02, 0, 1, s);
+    if (two) SpiderCombat.paint(g, { x: W / 2 + H * 0.62, y: H * 0.66 - Math.sin(t * 5) * H * 0.02, s: s * 0.94, face: -1, pose: 'guard', t: t || 0.3, wind: [-0.98, 0.1 + Math.sin(t * 3) * 0.1] });
     const tail = (p, dy) => [0, 1, 2, 3].map((i) => [p[0] - i * s * 0.09, p[1] + (dy * i * 0.03 + Math.sin(t * 7 - i) * 0.012 * i) * s]);
     Ninja.paint(g, f, [tail(f.knot, -1), tail(f.knot, 1), tail(f.belt, -1).slice(0, 3), tail(f.belt, 0.6).slice(0, 3)], false);
   }

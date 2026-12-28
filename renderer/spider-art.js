@@ -54,7 +54,8 @@
     } else {
       face.push(shape('M-145-47Q-66-14-13 59Q-35 119-92 91Q-142 66-145-47Z', C.ink), shape('M-128-18Q-66 10-30 60Q-47 96-86 74Q-120 56-128-18Z', C.lens), shape('M-114 9Q-72 19-47 60Q-57 79-83 62Q-108 45-114 9Z', C.white), shape('M145-60Q64-18 15 59Q36 116 94 84Q143 55 145-60Z', C.ink), shape('M129-29Q71 4 32 59Q48 93 88 68Q122 47 129-29Z', C.lens), shape('M115-4Q76 19 49 59Q61 77 86 57Q110 39 115-4Z', C.white));
     }
-    group([1.13, 0, 0, 1.13, headX, headY], face);
+    const headCos = Math.cos(o.headAngle || 0) * 1.13, headSin = Math.sin(o.headAngle || 0) * 1.13;
+    group([headCos, headSin, -headSin, headCos, headX, headY], face);
     return groups;
   }
 
@@ -67,8 +68,10 @@
     for (const item of groups) {
       g.save(); g.transform(...item.matrix);
       for (const p of item.shapes) {
+        if (o.ink && !p.rim) continue;
         let path = pathCache.get(p.d); if (!path) { path = new Path2D(p.d); pathCache.set(p.d, path); }
         g.save(); g.globalAlpha *= p.opacity;
+        if (o.ink) { g.fillStyle = g.strokeStyle = '#0b0c10'; g.lineWidth = p.width; g.fill(path); g.stroke(path); g.restore(); continue; }
         if (p.rim) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = p.width + 8; g.stroke(path); }
         if (p.fill !== 'none') { g.fillStyle = p.fill; g.fill(path); }
         if (p.stroke !== 'none') { g.strokeStyle = p.stroke; g.lineWidth = p.width; g.stroke(path); }

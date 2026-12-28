@@ -7,7 +7,7 @@
   const cv = document.getElementById('fish');
   const layer = document.getElementById('fx');
   const R = Neon.createRenderer(cv);
-  const nin = Ninja.create(document.getElementById('nin')), spi = Spider.create(document.getElementById('spi'));
+  const nin = Ninja.create(document.getElementById('nin')), spi = Spider.create(document.getElementById('spi')), duel = Duel.create(document.getElementById('duel'));
   const STRIDE = R.STRIDE, TOP = R.TOP_FIRST, BIRD = R.BIRD_FIRST;
   const isBird = (f) => f.v >= BIRD;
   const isTop = (f) => f.v >= TOP;                 // cá vây dài: nhìn từ trên, xoay đủ mọi hướng
@@ -19,7 +19,7 @@
 
   const cfg = { count: +qs.get('count') || 16, size: +qs.get('size') || 24, species: qs.get('species') || 'guppy', style: qs.get('style') || 'all', long: qs.get('long') || 'xanh', quiet: qs.get('quiet') === '1' };
   if (cfg.species === 'bachto') cfg.species = 'spider';
-  const solo = () => ['ninja', 'spider'].includes(cfg.species);      // chọn nhân vật thì không có cá
+  const solo = () => ['ninja', 'spider', 'duel'].includes(cfg.species);      // chọn nhân vật thì không có cá
   const still = qs.get('still') === '1';         // xem tĩnh một con để soi hình vẽ
   if (!host) document.body.classList.add(qs.get('bg') === 'light' ? 'demo-light' : 'demo');
 
@@ -646,12 +646,12 @@
   let last = performance.now();
   function stepSolo(dt) {
     ninAt = Math.min(ninAt, world.list.length - 1); nin.update(dt, ninjaEnv()); nin.draw();
-    // nhân vật tơ ở trọn trong màn chính: khung vẽ chỉ phủ màn đó
-    const r = world.list[0], box = [r.x, r.y, r.w, r.h].join(); if (box !== spiBox) { spiBox = box; Object.assign(spiCv.style, { left: r.x + 'px', top: r.y + 'px', right: 'auto', bottom: 'auto', width: r.w + 'px', height: r.h + 'px' }); }
-    spi.update(dt, envOf(r)); spi.draw();
+    // nhân vật tơ và trận đấu ở trọn trong màn chính: khung vẽ chỉ phủ màn đó
+    const r = world.list[0], box = [r.x, r.y, r.w, r.h].join(); if (box !== spiBox) { spiBox = box; for (const c of homeCvs) Object.assign(c.style, { left: r.x + 'px', top: r.y + 'px', right: 'auto', bottom: 'auto', width: r.w + 'px', height: r.h + 'px' }); }
+    spi.update(dt, envOf(r)); spi.draw(); duel.update(dt, envOf(r)); duel.draw();
   }
   // toạ độ tính riêng trong từng màn
-  const spiCv = document.getElementById('spi'); let ninAt = 0, spiBox = '';
+  const homeCvs = ['spi', 'duel'].map((id) => document.getElementById(id)); let ninAt = 0, spiBox = '';
   const envOf = (r) => ({ W: r.w, H: r.h, dpr, size: cfg.size, cx: C.x - r.x, cy: C.y - r.y, inside: C.inside && here(C.x, C.y) === r, quiet: cfg.quiet, speed: C.speed });
   // ninja: thêm khung vẽ cả cửa sổ và danh sách màn kề bên để nhảy sang
   function ninjaEnv() {
@@ -660,7 +660,7 @@
   }
   // đổi giữa đàn và nhân vật: nhân vật ra thì cá, mồi, bong bóng đều dọn sạch
   function cast() {
-    nin.set(cfg.species === 'ninja' && !still); spi.set(cfg.species === 'spider' && !still);
+    nin.set(cfg.species === 'ninja' && !still); spi.set(cfg.species === 'spider' && !still); duel.set(cfg.species === 'duel' && !still);
     if (solo()) { bait('clear'); for (const list of [food, crumbs, bubbles]) { for (const p of list) p.el.remove(); list.length = 0; } if (Fm.active) endTrick(20); show.left = 0; }
     setCount(still ? 1 : solo() ? 0 : cfg.count);
   }
@@ -714,7 +714,8 @@
   function skill(name) {
     if (cfg.species === 'spider') {
       if (name === 'rescue') spi.rescue(); else if (name === 'net') spi.net(); else spi.tease();
-    } else if (cfg.species === 'ninja' && !name) nin.jutsu();
+    } else if (cfg.species === 'duel') duel.start(name === 'again' ? 0 : name === 'final' ? 5 : 4);
+    else if (cfg.species === 'ninja' && !name) nin.jutsu();
   }
   if (host) {
     host.onCursor(setCursor);
@@ -732,7 +733,7 @@
     window.addEventListener('keydown', (e) => { if (e.key === 'h') showNow(); if (e.key === 'b') bait(); if (e.key === 'n') skill(); });
   }
 
-  window.__school = { nin, spi, world, setScreens, get ninAt() { return ninAt; }, stepSolo, cfg, baits, bait, addBait, meanRad, fish, C, T, feed, applyConfig, setCursor, food, Fm, show, showNow, gesture: () => ({ summon, last: lastGesture }), trick: startTrick, icon: () => Neon.renderIcon(256), step: (n) => { for (let i = 0; i < n; i++) update(1 / 60); render(); } };
+  window.__school = { nin, spi, duel, world, setScreens, get ninAt() { return ninAt; }, stepSolo, cfg, baits, bait, addBait, meanRad, fish, C, T, feed, applyConfig, setCursor, food, Fm, show, showNow, gesture: () => ({ summon, last: lastGesture }), trick: startTrick, icon: () => Neon.renderIcon(256), step: (n) => { for (let i = 0; i < n; i++) update(1 / 60); render(); } };
 
   cast();
   requestAnimationFrame(frame);

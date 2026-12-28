@@ -13,9 +13,10 @@
 - 5 loại đàn: cá bảy màu (12 họa tiết), cá neon, trộn hai loại, cá vây dài dạ quang hoặc gold, chim én.
 - Bơi theo đàn, lâu lâu tự xếp hình thoi, trái tim, chữ V, hình tròn, tam giác, ngôi sao.
 - Lắc chuột để rắc thức ăn, vẽ vòng tròn để gọi cá lại, dán cục mồi cho cá rỉa.
-- Hai nhân vật đi một mình, chọn vào thì cá nghỉ:
+- Nhân vật, chọn vào thì cá nghỉ:
   - **Ninja** chạy vòng quanh bốn cạnh màn hình, leo cả tường lẫn trần, nhảy qua lại: lộn nhào, chém, ném phi tiêu, biến khói, phân thân.
   - **Spider-Man**, võ sĩ đu tơ: bám nhiều sợi cùng lúc, giăng mạng rồi bắn mình đi, lâu lâu ngồi xích đu tơ thả xuống trêu con trỏ hoặc dùng võng tơ cứu Mây, ôm cô ấy đu qua, hạ xuống an toàn rồi vẫy chào.
+  - **Đấu Người Nhện**: Ninja và Người Nhện đánh trực tiếp trên desktop trong suốt, không dựng sân đấu hay che nền màn hình. Người Nhện bắn tơ kéo/trói Ninja, căng lưới đỡ kiếm, đu né và rượt đuổi trên không qua vùng màn hình; Ninja thế thân và phân thân; hai bên thay nhau thắng.
 - Chế độ **Không làm phiền**: đàn cá và nhân vật tránh xa con trỏ.
 - Bảng tùy chọn nhỏ gọn: bấm là đổi ngay, kéo để chỉnh số lượng và kích thước.
 
@@ -57,7 +58,7 @@ Bấm biểu tượng cá để mở bảng tùy chọn: cạnh đồng hồ tr�
 | `Ctrl+Alt+D` | `Control+Option+D` | Bật, tắt Không làm phiền |
 | `Ctrl+Alt+B` | `Control+Option+B` | Dán cục mồi tại con trỏ (giữ chuột trái để kéo đi) |
 | `Ctrl+Alt+H` | `Control+Option+H` | Xếp hình, bấm tiếp để đổi hình |
-| `Ctrl+Alt+N` | `Control+Option+N` | Ra chiêu: ninja phân thân, Spider-Man thả dây trêu |
+| `Ctrl+Alt+N` | `Control+Option+N` | Ra chiêu: ninja phân thân, Spider-Man thả dây trêu, trận đấu vào thẳng hồi phân thân |
 
 ## Phát triển
 
@@ -66,6 +67,7 @@ Bấm biểu tượng cá để mở bảng tùy chọn: cạnh đồng hồ tr�
 | `npm start` | Chạy ứng dụng |
 | `npm run selftest` | Tự kiểm tra trong ứng dụng thật rồi thoát (tắt bản đang chạy trước) |
 | `npm run test:rescue` | Kiểm tra một Người Nhện, chuỗi giải cứu và xuất video xem thử |
+| `npm run test:duel` | Kiểm tra đánh trên desktop trong suốt, hai kết cục và đổi chế độ |
 | `npm run web` | Xem thử đàn cá trong trình duyệt ở http://localhost:5177 |
 | `npm run dist` | Đóng gói cho hệ điều hành đang dùng, kết quả nằm trong `dist/` |
 
@@ -74,6 +76,7 @@ Bấm biểu tượng cá để mở bảng tùy chọn: cạnh đồng hồ tr�
 - `renderer/neon.js`: bộ vẽ WebGL2. `guppy.js`, `longfin.js`, `swallow.js`: nét vẽ từng loài.
 - `renderer/ninja.js`, `renderer/spider.js`: tạo hình các nhân vật.
 - `renderer/web-hero.js`: chuyển động đu tơ và chuỗi cứu Mây của Spider-Man; `renderer/girl.js`: tạo hình và biểu cảm của Mây.
+- `renderer/duel.js`: chuyển động, dây tơ và hiệu ứng đánh nhau trên desktop; `renderer/spider-combat.js`: tạo hình và thế đánh của Người Nhện.
 - `renderer/panel.*`: bảng tùy chọn.
 
 Phát hành bản mới: đẩy một thẻ phiên bản, GitHub tự đóng gói cho cả hai hệ điều hành và đưa lên Releases.

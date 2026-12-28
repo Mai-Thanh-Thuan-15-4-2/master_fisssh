@@ -47,4 +47,4 @@ section[hidden] { display: none; }
 .opt:has(:focus-visible), button:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 45%, transparent); }
 @media (prefers-reduced-motion: reduce) { .switch i { transition: none; } }
 
-.solo .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .solo .opt canvas { height: 46px; }
+.solo .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .solo .opt canvas { height: 46px; }
