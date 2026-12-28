@@ -26,10 +26,15 @@
   let W = 0, H = 0, dpr = 1, S = cfg.size / 38, time = 0;
   let data = new Float32Array(64 * STRIDE);
 
+  // các màn hình nằm trong cửa sổ; chạy ngoài ứng dụng thì cả trang là một màn
+  const world = World.create();
+  let screens = null; try { screens = JSON.parse(qs.get('screens')); } catch (_) { /* một màn */ }
+  function setScreens(list) { if (list) screens = list; world.set(screens && screens.length ? screens : [{ x: 0, y: 0, w: W, h: H }]); }
+  const here = (x, y) => world.region(x, y);
   function resize() {
     dpr = window.devicePixelRatio || 1;
     W = window.innerWidth; H = window.innerHeight;
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); setScreens();
     R.bake(cfg.size * 1.16 * dpr);
   }
   window.addEventListener('resize', resize);
@@ -38,7 +43,7 @@
   // ───────── đàn cá ─────────
   const fish = [];
   const C = { x: -9999, y: -9999, px: -9999, py: -9999, has: false, inside: false, speed: 0, idle: 99 };
-  const T = { x: W / 2, y: H / 2, timer: 0 };    // điểm cả đàn hướng tới
+  const T = { x: world.list[0].x + world.list[0].w / 2, y: world.list[0].y + world.list[0].h / 2, timer: 0, trip: false };    // điểm cả đàn hướng tới
   const food = [], bubbles = [];
   let wary = 0;
 
@@ -127,7 +132,8 @@
     for (const q of sm.pts) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
     // cỡ hình: đủ rộng để các con không đè nhau, nhưng không vượt quá màn hình
     let scale = ((cfg.species === 'long' ? 1.6 : cfg.species === 'bird' ? 1.45 : 1.2) * cfg.size + 6) / sm.step;
-    scale = Math.min(scale, (W - 60) / (x1 - x0), (H - 60) / (y1 - y0));
+    let hx = 0, hy = 0; for (const f of fish) { hx += f.x / n; hy += f.y / n; } const zone = here(hx, hy); Fm.r = zone;
+    scale = Math.min(scale, (zone.w - 60) / (x1 - x0), (zone.h - 60) / (y1 - y0));
     const ox = (x0 + x1) / 2, oy = (y0 + y1) / 2;
     Fm.slots = sm.pts.map((q) => [(q[0] - ox) * scale, (q[1] - oy) * scale]);
     Fm.ex = (x1 - x0) / 2 * scale; Fm.ey = (y1 - y0) / 2 * scale;
@@ -138,7 +144,7 @@
     Fm.dx = Fm.face; Fm.dy = 0;
     if (Fm.orient) {
       Fm.ex = Fm.ey = Math.hypot(Fm.ex, Fm.ey);
-      if (Math.random() < 0.4) { Fm.dx = 0; Fm.dy = Fm.cy < H / 2 ? 1 : -1; }   // đôi khi bơi dọc để thành V hoặc ^
+      if (Math.random() < 0.4) { Fm.dx = 0; Fm.dy = Fm.cy < zone.y + zone.h / 2 ? 1 : -1; }   // đôi khi bơi dọc để thành V hoặc ^
       Fm.rot = Math.atan2(Fm.dy, Fm.dx);
     }
     // mỗi con nhận vị trí gần mình nhất
@@ -160,7 +166,7 @@
   }
 
   function advance(a, sp, dt, face, hd) {
-    a.x = clamp(a.x + a.vx * dt, -30, W + 30); a.y = clamp(a.y + a.vy * dt, -30, H + 30);
+    [a.x, a.y] = world.clampTo(a.x + a.vx * dt, a.y + a.vy * dt, 30);
     a.sp = sp;
     if (face) a.dir = face; else if (Math.abs(a.vx) > 7 * S) a.dir = Math.sign(a.vx);
     const turn = (a.panic > 0 ? 11 : 5.5) * dt;
@@ -227,7 +233,7 @@
   function setCount(n) {
     while (fish.length > n) fish.splice((Math.random() * fish.length) | 0, 1);
     if (fish.length < n) {
-      let cx = W / 2, cy = H / 2;
+      const home = world.list[0]; let cx = home.x + home.w / 2, cy = home.y + home.h / 2;
       if (fish.length) { cx = 0; cy = 0; for (const f of fish) { cx += f.x; cy += f.y; } cx /= fish.length; cy /= fish.length; }
       while (fish.length < n) fish.push(makeFish(cx + rand(-150, 150) * S, cy + rand(-80, 80) * S));
     }
@@ -242,18 +248,20 @@
     bubbles.push({ el, x, y, r: r || rand(1.0, 2.2), vy: -rand(24, 42), ph: rand(0, 6.28), life: 0, max: rand(2.2, 4.2) });
   }
   // ───────── không làm phiền: cả đàn giữ khoảng cách với con trỏ ─────────
-  const quietR = () => Math.min(260, Math.min(W, H) * 0.32);
+  const quietR = () => { const r = here(C.x, C.y); return Math.min(260, Math.min(r.w, r.h) * 0.32); };
   // chọn chỗ bơi tới sao cho cả đích lẫn đường đi đều xa con trỏ
+  // đôi lúc rủ nhau sang màn bên; đích ở màn khác thì đi tới nơi mới đổi ý
+  function pickScreen(mx, my, odds) { const l = world.list, i = world.at(mx, my), next = world.from(i); return next.length && Math.random() < odds ? l[next[(Math.random() * next.length) | 0].to] : l[i]; }
   function quietTarget(mx, my) {
-    let best = -1e9;
+    const from = here(mx, my), go = pickScreen(mx, my, 0.4); let best = -1e9;
     for (let i = 0; i < 16; i++) {
-      const x = rand(W * 0.08, W * 0.92), y = rand(H * 0.10, H * 0.90);
+      const x = go.x + rand(0.08, 0.92) * go.w, y = go.y + rand(0.1, 0.9) * go.h;
       const dx = x - mx, dy = y - my, q = clamp(((C.x - mx) * dx + (C.y - my) * dy) / (dx * dx + dy * dy || 1), 0, 1);
       const path = Math.hypot(mx + dx * q - C.x, my + dy * q - C.y), end = Math.hypot(x - C.x, y - C.y);
       const score = Math.min(path, quietR() * 1.2) * 2 + Math.min(end, quietR() * 1.8) + rand(0, 80);
       if (score > best) { best = score; T.x = x; T.y = y; }
     }
-    T.timer = rand(7, 14);
+    T.trip = go !== from; T.timer = T.trip ? 45 : rand(7, 14);
   }
   // ───────── cục mồi dán trên màn hình: cá bu lại rỉa mòn dần ─────────
   const baits = [], crumbs = [];
@@ -262,7 +270,7 @@
   function addBait(x, y) {
     if (baits.length >= MAX_BAITS) removeBait(baits[0]);
     const r0 = 6.5 + cfg.size * 0.17, half = r0 * 1.3 + 6;
-    x = clamp(x, half, W - half); y = clamp(y, half, H - half);
+    const r = here(x, y); x = clamp(x, r.x + half, r.x + r.w - half); y = clamp(y, r.y + half, r.y + r.h - half);
     const el = document.createElement('canvas'); el.className = 'bait';
     el.width = el.height = Math.ceil(half * 2 * dpr);
     el.style.cssText = `width:${half * 2}px;height:${half * 2}px;left:${x - half}px;top:${y - half}px`;
@@ -289,7 +297,7 @@
   // ── kéo cục mồi: cửa sổ vốn cho chuột bấm xuyên qua, chỉ nhận chuột khi con trỏ nằm ngay trên cục mồi
   let drag = null, grabbing = false;
   function moveBait(b, x, y) {
-    b.x = clamp(x, b.half, W - b.half); b.y = clamp(y, b.half, H - b.half);
+    const r = here(x, y); b.x = clamp(x, r.x + b.half, r.x + r.w - b.half); b.y = clamp(y, r.y + b.half, r.y + r.h - b.half);
     b.el.style.left = (b.x - b.half) + 'px'; b.el.style.top = (b.y - b.half) + 'px';
   }
   function endDrag() { if (drag) drag.b.el.classList.remove('held'); drag = null; }
@@ -359,7 +367,7 @@
     if (busy >= biteCap(b) || Math.random() > dt * 9) return;
     let best = null, bd = 1e9;
     for (const f of fish) {
-      if (f.nib || f.panic > 0 || f.fullUntil > time) continue;
+      if (f.nib || f.panic > 0 || f.fullUntil > time || here(f.x, f.y) !== here(b.x, b.y)) continue;
       const d = Math.hypot(f.x - b.x, f.y - b.y);
       if (d < bd) { bd = d; best = f; }
     }
@@ -393,11 +401,11 @@
   function feed(x) {
     if (solo()) return;
     const near = C.inside && !cfg.quiet;          // đang không làm phiền thì thả mồi ở chỗ đàn cá, không ở con trỏ
-    const cx = x !== undefined ? x : near ? C.x : cfg.quiet ? T.x : rand(W * 0.3, W * 0.7);
-    const y0 = x !== undefined ? 8 : near ? Math.max(8, C.y - 30) : cfg.quiet ? Math.max(8, T.y - 30) : 8;
+    const cx = x !== undefined ? x : near ? C.x : cfg.quiet ? T.x : here(T.x, T.y).x + rand(0.3, 0.7) * here(T.x, T.y).w, r = here(cx, near ? C.y : T.y);
+    const y0 = r.y + (x !== undefined ? 8 : near ? Math.max(8, C.y - r.y - 30) : cfg.quiet ? Math.max(8, T.y - r.y - 30) : 8);
     for (let i = 0; i < 8; i++) {
       const el = document.createElement('div'); el.className = 'pellet'; layer.appendChild(el);
-      food.push({ el, x: clamp(cx + rand(-60, 60), 10, W - 10), y: y0 + rand(-12, 16), vy: rand(16, 26), ph: rand(0, 6.28), age: 0, r: rand(1.4, 2.0) });
+      food.push({ el, x: clamp(cx + rand(-60, 60), r.x + 10, r.x + r.w - 10), floor: r.y + r.h - 8, y: y0 + rand(-12, 16), vy: rand(16, 26), ph: rand(0, 6.28), age: 0, r: rand(1.4, 2.0) });
     }
   }
 
@@ -414,7 +422,7 @@
       trail.push([C.x, C.y, time]);
       while (trail.length && trail[0][2] < time - 1.6) trail.shift();
     }
-    C.inside = C.has && C.x >= 0 && C.x <= W && C.y >= 0 && C.y <= H;
+    C.inside = C.has && world.inside(C.x, C.y, 0);
     if (wary > 0) wary -= dt;
     if (summon > 0) summon -= dt;
     if (solo()) return;
@@ -460,18 +468,18 @@
     let pull = 30;
     if (bait) {     // con chưa tới lượt thì lượn vòng quanh cục mồi
       const rr = meanRad(bait) + cfg.size * 2.2 + 14;
-      T.x = clamp(bait.x + Math.cos(time * 0.55) * rr * 1.4, 20, W - 20); T.y = clamp(bait.y + Math.sin(time * 0.55) * rr * 0.8, 20, H - 20);
-      pull = 85; T.timer = 0;
+      const r = here(bait.x, bait.y); T.x = clamp(bait.x + Math.cos(time * 0.55) * rr * 1.4, r.x + 20, r.x + r.w - 20); T.y = clamp(bait.y + Math.sin(time * 0.55) * rr * 0.8, r.y + 20, r.y + r.h - 20);
+      pull = 85; T.timer = 0; T.trip = false;
       if (!Fm.active) recruit(bait, dt);
-    } else if (follow) { T.x = C.x; T.y = C.y; pull = summon > 0 ? 210 : 70; T.timer = 0; }
+    } else if (follow) { T.x = C.x; T.y = C.y; pull = summon > 0 ? 210 : 70; T.timer = 0; T.trip = false; }
     else {
       T.timer -= dt;
       if (avoid) {
         // con trỏ tới gần đích hoặc gần đàn thì đổi hướng đi chỗ khác ngay
-        const close = Math.hypot(T.x - C.x, T.y - C.y) < QR * 1.15 || (Math.hypot(mx - C.x, my - C.y) < QR && T.timer < 6);
+        const close = Math.hypot(T.x - C.x, T.y - C.y) < QR * 1.15 || (!T.trip && Math.hypot(mx - C.x, my - C.y) < QR && T.timer < 6);
         if (T.timer <= 0 || close || Math.hypot(T.x - mx, T.y - my) < 70 * S) quietTarget(mx, my);
       } else if (T.timer <= 0 || Math.hypot(T.x - mx, T.y - my) < 70 * S) {
-        T.x = rand(W * 0.12, W * 0.88); T.y = rand(H * 0.15, H * 0.85); T.timer = rand(7, 14);
+        const from = here(mx, my), go = pickScreen(mx, my, 0.45); T.x = go.x + rand(0.12, 0.88) * go.w; T.y = go.y + rand(0.15, 0.85) * go.h; T.trip = go !== from; T.timer = T.trip ? 45 : rand(7, 14);
       }
     }
     if (avoid && Fm.active && Math.abs(C.x - Fm.cx) < Fm.ex + 70 && Math.abs(C.y - Fm.cy) < Fm.ey + 70) { show.left = 0; endTrick(); }
@@ -490,12 +498,12 @@
           Fm.vx = Fm.dx * 20 * sp; Fm.vy = Fm.dy * 20 * sp + (Fm.orient ? 0 : Math.sin(time * 0.6) * 5);
         }
         Fm.cx += Fm.vx * dt; Fm.cy += Fm.vy * dt;
-        const bx0 = Math.min(Fm.ex + 24, W / 2), by0 = Math.min(Fm.ey + 24, H / 2);
+        const { x: rx, y: ry, w: rw, h: rh } = Fm.r, bx0 = Math.min(Fm.ex + 24, rw / 2), by0 = Math.min(Fm.ey + 24, rh / 2);
         // hình to gần bằng cả màn hình: đứng giữa, đừng đảo hướng ở hai mép mỗi khung hình
-        if (bx0 > W / 2 - 8) { Fm.cx = W / 2; Fm.vx = 0; }
-        else if (Fm.cx < bx0) { Fm.cx = bx0; if (Fm.dx < 0) Fm.dx = 1; } else if (Fm.cx > W - bx0) { Fm.cx = W - bx0; if (Fm.dx > 0) Fm.dx = -1; }
-        if (by0 > H / 2 - 8) { Fm.cy = H / 2; Fm.vy = 0; if (Fm.dy) { Fm.dy = 0; Fm.dx = Fm.dx || Fm.face; } }
-        else if (Fm.cy < by0) { Fm.cy = by0; if (Fm.dy < 0) Fm.dy = 1; } else if (Fm.cy > H - by0) { Fm.cy = H - by0; if (Fm.dy > 0) Fm.dy = -1; }
+        if (bx0 > rw / 2 - 8) { Fm.cx = rx + rw / 2; Fm.vx = 0; }
+        else if (Fm.cx < rx + bx0) { Fm.cx = rx + bx0; if (Fm.dx < 0) Fm.dx = 1; } else if (Fm.cx > rx + rw - bx0) { Fm.cx = rx + rw - bx0; if (Fm.dx > 0) Fm.dx = -1; }
+        if (by0 > rh / 2 - 8) { Fm.cy = ry + rh / 2; Fm.vy = 0; if (Fm.dy) { Fm.dy = 0; Fm.dx = Fm.dx || Fm.face; } }
+        else if (Fm.cy < ry + by0) { Fm.cy = ry + by0; if (Fm.dy < 0) Fm.dy = 1; } else if (Fm.cy > ry + rh - by0) { Fm.cy = ry + rh - by0; if (Fm.dy > 0) Fm.dy = -1; }
         if (Math.abs(Fm.vx) > 6) Fm.face = Math.sign(Fm.vx);
         if (Fm.orient && Math.hypot(Fm.vx, Fm.vy) > 6) {   // mũi chữ V xoay dần theo hướng đang bơi
           let da = Math.atan2(Fm.vy, Fm.vx) - Fm.rot;
@@ -508,7 +516,7 @@
       if (nextTrick <= 0 && !startTrick()) nextTrick = 20;
     }
 
-    const cruise = (bait ? (bdist > 220 ? 105 : 58) : follow ? 62 : 44 + 16 * Math.sin(time * 0.13)) * Math.pow(S, 0.7) * (cfg.species === 'bird' ? 2.1 : 1);
+    const cruise = (bait ? (bdist > 220 ? 105 : 58) : follow ? 62 : T.trip && !Fm.active ? 92 : 44 + 16 * Math.sin(time * 0.13)) * Math.pow(S, 0.7) * (cfg.species === 'bird' ? 2.1 : 1);
 
     const rSep = 42 * S, rNb = 130 * S, m = 46;
     for (let i = 0; i < n; i++) {
@@ -541,6 +549,7 @@
         if (best) { tx = best.x - (isTop(a) ? mouthX(a) : a.faceP) * cfg.size * a.sc * 0.45; ty = best.y - (isTop(a) ? mouthY(a) * cfg.size * a.sc * 0.45 : 0); tp = 150; }
       }
       if (a.panic <= 0) {
+        [tx, ty] = world.via(a.x, a.y, tx, ty);      // đích ở màn khác thì đi qua cửa
         const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy) || 1;
         const w = tp * clamp(d / (200 * S), 0.12, 1);
         fx += dx / d * w; fy += dy / d * w;
@@ -565,8 +574,9 @@
       // mỗi con lắc lư một chút cho tự nhiên
       fx += Math.cos(a.seed + time * 0.7) * 16; fy += Math.sin(a.seed * 1.7 + time * 0.9) * 13;
       // mép màn hình
-      if (a.x < m) fx += (m - a.x) / m * 320; else if (a.x > W - m) fx -= (a.x - (W - m)) / m * 320;
-      if (a.y < m) fy += (m - a.y) / m * 320; else if (a.y > H - m) fy -= (a.y - (H - m)) / m * 320;
+      const ri = world.at(a.x, a.y), r = world.list[ri], op = world.open(ri, a.x, a.y), l = a.x - r.x, u = a.y - r.y;      // mép có cửa thì không đẩy ngược lại
+      if (l < m && !op[0]) fx += (m - l) / m * 320; else if (l > r.w - m && !op[1]) fx -= (l - (r.w - m)) / m * 320;
+      if (u < m && !op[2]) fy += (m - u) / m * 320; else if (u > r.h - m && !op[3]) fy -= (u - (r.h - m)) / m * 320;
 
       a.vx += fx * dt; a.vy += fy * dt;
       if (!isTop(a)) a.vy *= 1 - Math.min(1, 0.9 * dt);                  // cá thích bơi ngang hơn bơi dọc
@@ -591,7 +601,7 @@
     for (let i = food.length - 1; i >= 0; i--) {
       const p = food[i];
       p.age += dt;
-      if (p.y < H - 8) { p.y += p.vy * dt; p.x += Math.sin(p.age * 2 + p.ph) * 5 * dt; }
+      if (p.y < p.floor) { p.y += p.vy * dt; p.x += Math.sin(p.age * 2 + p.ph) * 5 * dt; }
       let eaten = false;
       for (const f of fish) {
         const L = cfg.size * f.sc, hx = f.x + mouthX(f) * L * 0.5, hy = f.y + mouthY(f) * L * 0.5;
@@ -635,8 +645,18 @@
 
   let last = performance.now();
   function stepSolo(dt) {
-    const env = { W, H, dpr, size: cfg.size, cx: C.x, cy: C.y, inside: C.inside, quiet: cfg.quiet, speed: C.speed };
-    for (const who of [nin, spi]) { who.update(dt, env); who.draw(); }
+    ninAt = Math.min(ninAt, world.list.length - 1); nin.update(dt, ninjaEnv()); nin.draw();
+    // nhân vật tơ ở trọn trong màn chính: khung vẽ chỉ phủ màn đó
+    const r = world.list[0], box = [r.x, r.y, r.w, r.h].join(); if (box !== spiBox) { spiBox = box; Object.assign(spiCv.style, { left: r.x + 'px', top: r.y + 'px', right: 'auto', bottom: 'auto', width: r.w + 'px', height: r.h + 'px' }); }
+    spi.update(dt, envOf(r)); spi.draw();
+  }
+  // toạ độ tính riêng trong từng màn
+  const spiCv = document.getElementById('spi'); let ninAt = 0, spiBox = '';
+  const envOf = (r) => ({ W: r.w, H: r.h, dpr, size: cfg.size, cx: C.x - r.x, cy: C.y - r.y, inside: C.inside && here(C.x, C.y) === r, quiet: cfg.quiet, speed: C.speed });
+  // ninja: thêm khung vẽ cả cửa sổ và danh sách màn kề bên để nhảy sang
+  function ninjaEnv() {
+    const r = world.list[ninAt];
+    return Object.assign(envOf(r), { ox: r.x, oy: r.y, cw: W, ch: H, hops: world.from(ninAt).map((g) => { const t = world.list[g.to]; return { dx: r.x - t.x, dy: r.y - t.y, W: t.w, H: t.h, enter: () => { ninAt = g.to; return ninjaEnv(); }, ok: (x, y) => world.inside(x + t.x, y + t.y, 6) }; }) });
   }
   // đổi giữa đàn và nhân vật: nhân vật ra thì cá, mồi, bong bóng đều dọn sạch
   function cast() {
@@ -644,6 +664,9 @@
     if (solo()) { bait('clear'); for (const list of [food, crumbs, bubbles]) { for (const p of list) p.el.remove(); list.length = 0; } if (Fm.active) endTrick(20); show.left = 0; }
     setCount(still ? 1 : solo() ? 0 : cfg.count);
   }
+  // có nhân vật thì ẩn hẳn khung vẽ cá: khung trong suốt phủ nhiều màn vẫn tốn công ghép hình (nhân vật tự ẩn khung của mình)
+  let fishShown = true;
+  function showLayers() { const on = !solo(); if (on !== fishShown) { fishShown = on; cv.style.display = on ? '' : 'none'; } }
   function frame(now) {
     window.__frames = (window.__frames || 0) + 1;
     const dt = clamp((now - last) / 1000, 0.001, 0.05);
@@ -653,7 +676,8 @@
       f.x = W / 2; f.y = H / 2; f.faceP = +(qs.get('face') || 1); f.dir = f.faceP; f.pitch = 0; f.hd = 0; f.bend = 0; f.phase = 1.2; f.sp = 30; f.sc = 1; time = 1;
     } else update(dt);
     updateGrab();
-    render();
+    showLayers();
+    if (!solo()) render();
     stepSolo(dt);
     requestAnimationFrame(frame);
   }
@@ -667,10 +691,10 @@
   function bait(mode) {
     if (mode === 'clear') { for (const b of baits.slice()) removeBait(b); return; }
     if (solo()) return;
-    if (mode !== 'auto' && C.has && C.x >= 0 && C.x <= W && C.y >= 0 && C.y <= H) { addBait(C.x, C.y); return; }
+    if (mode !== 'auto' && C.has && world.inside(C.x, C.y, 0)) { addBait(C.x, C.y); return; }
     let best = null, bs = -1;
     for (let i = 0; i < 12; i++) {
-      const x = rand(W * 0.2, W * 0.8), y = rand(H * 0.2, H * 0.8);
+      const r = here(T.x, T.y), x = r.x + rand(0.2, 0.8) * r.w, y = r.y + rand(0.2, 0.8) * r.h;
       let s = Math.hypot(x - C.x, y - C.y); for (const b of baits) s = Math.min(s, Math.hypot(x - b.x, y - b.y));
       s = Math.min(s, 420) + rand(0, 40);
       if (s > bs) { bs = s; best = [x, y]; }
@@ -699,6 +723,7 @@
     host.onTrick(() => { if (!solo()) showNow(); });
     host.onBait(bait);
     host.onSkill(skill);
+    host.onScreens(setScreens);
     host.icon(Neon.renderIcon(1024).toDataURL('image/png'));
   } else {
     window.addEventListener('mousemove', (e) => setCursor(e.clientX, e.clientY));
@@ -707,7 +732,7 @@
     window.addEventListener('keydown', (e) => { if (e.key === 'h') showNow(); if (e.key === 'b') bait(); if (e.key === 'n') skill(); });
   }
 
-  window.__school = { nin, spi, stepSolo, cfg, baits, bait, addBait, meanRad, fish, C, T, feed, applyConfig, setCursor, food, Fm, show, showNow, gesture: () => ({ summon, last: lastGesture }), trick: startTrick, icon: () => Neon.renderIcon(256), step: (n) => { for (let i = 0; i < n; i++) update(1 / 60); render(); } };
+  window.__school = { nin, spi, world, setScreens, get ninAt() { return ninAt; }, stepSolo, cfg, baits, bait, addBait, meanRad, fish, C, T, feed, applyConfig, setCursor, food, Fm, show, showNow, gesture: () => ({ summon, last: lastGesture }), trick: startTrick, icon: () => Neon.renderIcon(256), step: (n) => { for (let i = 0; i < n; i++) update(1 / 60); render(); } };
 
   cast();
   requestAnimationFrame(frame);

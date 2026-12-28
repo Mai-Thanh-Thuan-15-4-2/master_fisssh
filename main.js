@@ -37,7 +37,7 @@ const icoPath = path.join(assetsDir, 'icon.ico');
 const pngPath = path.join(assetsDir, 'icon.png');
 const cfgPath = path.join(app.getPath('userData'), 'config.json');
 
-let cfg = { count: 16, size: 24, display: 0, show: false, species: 'guppy', style: 'all', long: 'xanh', quiet: true };
+let cfg = { count: 16, size: 24, display: 0, show: false, species: 'guppy', style: 'all', long: 'xanh', quiet: true, span: true };
 try { cfg = Object.assign(cfg, JSON.parse(fs.readFileSync(cfgPath, 'utf8'))); } catch (_) { /* lần chạy đầu */ }
 if (cfg.ninja) cfg.species = 'ninja';      // bản trước bật ninja bằng công tắc riêng
 delete cfg.ninja;
@@ -54,13 +54,28 @@ function targetDisplay() {
 }
 function fitToDisplay() {
   if (!win || win.isDestroyed()) return;
-  win.setBounds(targetDisplay().workArea);   // dùng vùng làm việc để Windows không coi là ứng dụng toàn màn hình
+  const l = lay = layout();
+  win.setBounds(l.box);
+  win.webContents.send('screens', l.screens);
+}
+// Windows: một cửa sổ phủ mọi màn, kể cả khi mỗi màn phóng một kiểu. Tính bằng điểm ảnh thật rồi quy về tỉ lệ của màn lớn nhất,
+// vì Windows vẽ cả cửa sổ theo tỉ lệ đó. macOS không cho một cửa sổ nằm trên hai màn nên vẫn ở một màn.
+const spanning = () => WIN && cfg.span !== false && screen.getAllDisplays().length > 1;
+let lay = null;      // bố cục đang dùng, tính lại khi đổi màn
+function layout() {
+  const home = targetDisplay(), wa = home.workArea;      // dùng vùng làm việc để Windows không coi là ứng dụng toàn màn hình
+  if (!spanning()) return { box: wa, screens: [{ x: 0, y: 0, w: wa.width, h: wa.height }], k: 0 };
+  const all = [home, ...screen.getAllDisplays().filter((d) => d.id !== home.id)].map((d) => ({ d, work: screen.dipToScreenRect(null, d.workArea), full: screen.dipToScreenRect(null, d.bounds) }));
+  const x0 = Math.min(...all.map((q) => q.work.x)), y0 = Math.min(...all.map((q) => q.work.y)), x1 = Math.max(...all.map((q) => q.work.x + q.work.width)), y1 = Math.max(...all.map((q) => q.work.y + q.work.height));
+  const big = all.slice().sort((a, b) => b.work.width * b.work.height - a.work.width * a.work.height)[0], k = big.d.scaleFactor;
+  const box = { x: Math.round(big.d.bounds.x + (x0 - big.full.x) / k), y: Math.round(big.d.bounds.y + (y0 - big.full.y) / k), width: Math.ceil((x1 - x0) / k), height: Math.ceil((y1 - y0) / k) };
+  return { box, k, x0, y0, screens: all.map((q) => ({ x: (q.work.x - x0) / k, y: (q.work.y - y0) / k, w: q.work.width / k, h: q.work.height / k })) };
 }
 
 function createWindow() {
-  const wa = targetDisplay().workArea;
+  const l = layout();
   win = new BrowserWindow({
-    x: wa.x, y: wa.y, width: wa.width, height: wa.height,
+    ...l.box,
     transparent: true, frame: false, hasShadow: false, show: false,
     resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
     focusable: false, skipTaskbar: true, alwaysOnTop: true,
@@ -69,8 +84,8 @@ function createWindow() {
   win.setIgnoreMouseEvents(true);              // bấm chuột xuyên qua cá xuống desktop
   win.setAlwaysOnTop(true, 'screen-saver');
   if (MAC) win.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });   // bơi trên mọi Space
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { count: String(cfg.count), size: String(cfg.size), show: cfg.show ? '1' : '0', species: cfg.species, style: cfg.style, long: cfg.long, quiet: cfg.quiet ? '1' : '0' } });
-  win.once('ready-to-show', () => { if (!MAKE_SHORTCUT) win.showInactive(); });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { count: String(cfg.count), size: String(cfg.size), show: cfg.show ? '1' : '0', species: cfg.species, style: cfg.style, long: cfg.long, quiet: cfg.quiet ? '1' : '0', screens: JSON.stringify(l.screens) } });
+  win.once('ready-to-show', () => { if (!MAKE_SHORTCUT) { win.showInactive(); fitToDisplay(); } });
   win.on('closed', () => { win = null; });
 }
 
@@ -148,7 +163,8 @@ function buildMenu() {
     { type: 'separator' },
     { label: 'Không làm phiền\tCtrl+Alt+D', type: 'checkbox', checked: !!cfg.quiet, click: toggleQuiet },
     { label: 'Tạm ẩn đàn', type: 'checkbox', checked: hidden, click: (item) => setHidden(item.checked) },
-    { label: 'Chuyển sang màn hình khác', visible: multi, click: () => { cfg.display = (cfg.display + 1) % screen.getAllDisplays().length; saveCfg(); fitToDisplay(); } },
+    { label: 'Đi qua mọi màn hình', type: 'checkbox', visible: multi && WIN, checked: cfg.span !== false, click: () => { cfg.span = cfg.span === false; saveCfg(); fitToDisplay(); buildMenu(); } },
+    { label: spanning() ? 'Đổi màn hình chính' : 'Chuyển sang màn hình khác', visible: multi, click: () => { cfg.display = (cfg.display + 1) % screen.getAllDisplays().length; saveCfg(); fitToDisplay(); } },
     { label: 'Tạo shortcut ngoài Desktop', visible: WIN, click: () => makeShortcut() },
     { type: 'separator' },
     { label: 'Thoát', click: () => app.quit() },
@@ -217,8 +233,9 @@ app.whenReady().then(() => {
     const p = screen.getCursorScreenPoint();
     if (p.x === lx && p.y === ly) return;
     lx = p.x; ly = p.y;
-    const b = win.getBounds();
-    win.webContents.send('cursor', p.x - b.x, p.y - b.y);
+    const l = lay || (lay = layout());
+    if (l.k) { const q = screen.dipToScreenPoint(p); win.webContents.send('cursor', (q.x - l.x0) / l.k, (q.y - l.y0) / l.k); }
+    else win.webContents.send('cursor', p.x - l.box.x, p.y - l.box.y);
   }, 16);
 
   setInterval(() => { if (win && !win.isDestroyed() && !hidden) { win.setAlwaysOnTop(true, 'screen-saver'); raisePanel(); } }, 10000);

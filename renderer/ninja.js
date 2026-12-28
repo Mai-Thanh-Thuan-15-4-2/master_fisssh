@@ -75,6 +75,7 @@
     return q;
   }
   function paint(g, f, tails, ghost) {
+    if (ghost && f.shade) { g.fillStyle = INK; g.fill(f.shade); return; }      // tàn ảnh: dựng hình một lần rồi dùng lại
     const s = f.s, items = [], put = (q, c) => items.push([q, c || INK]);
     const add = (a, b, ra, rb, c) => { const q = new Path2D(); limb(q, a, b, ra * s, rb * s); put(q, c); };
     const sword = (b) => { const [q, h, c] = swordPath(b, s); put(q, STEEL); put(h, RED); put(c); };
@@ -87,11 +88,12 @@
     if (!f.worn) sword(f.sw2);
     arm(f.arm2);
     const hr = s * 0.17, head = new Path2D(); head.arc(f.head[0], f.head[1], hr, 0, TAU);
-    if (ghost) { g.fillStyle = INK; for (const q of items) g.fill(q[0]); g.fill(head); return; }
+    const all = new Path2D(); for (const q of items) all.addPath(q[0]);
+    if (ghost) { all.addPath(head); f.shade = all; g.fillStyle = INK; g.fill(all); return; }
 
     const rim = Math.max(1.8, s * 0.045);
     g.lineJoin = 'round'; g.strokeStyle = RIM; g.lineWidth = rim;   // viền sáng để vẫn thấy ninja trên nền tối
-    for (const q of items) g.stroke(q[0]);
+    g.stroke(all);
     for (const [q, c] of items) { if (c === STEEL) { g.strokeStyle = INK; g.lineWidth = Math.max(0.8, s * 0.018); g.stroke(q); } g.fillStyle = c; g.fill(q); }
     // đai lưng đỏ
     g.save(); g.translate(f.hip[0], f.hip[1]); g.rotate(f.rot + f.lean * f.face); g.strokeStyle = RED; g.lineWidth = s * 0.042; g.beginPath(); g.moveTo(-0.064 * s, -0.024 * s); g.lineTo(0.064 * s, -0.024 * s); g.stroke(); g.restore();
@@ -112,7 +114,7 @@
   const ROT = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
   function create(cv) {
     const g = cv.getContext('2d');
-    let on = false, W = 0, H = 0, env = null, time = 0, nextJutsu = 4, dirty = false;
+    let on = false, W = 0, H = 0, env = null, time = 0, nextJutsu = 4, nextHop = 5, hops = 0, wide = -1, seat = '', ox = 0, oy = 0, dirty = false;
     let actors = [], puffs = [], stars = [];
     const spot = (e, u, d) => (e === 0 ? [u, H - d] : e === 1 ? [d, u] : e === 2 ? [u, d] : [W - d, u]);
     const lenOf = (e) => (e % 2 ? H : W);
@@ -148,6 +150,23 @@
       a.sit = SITS[(Math.random() * SITS.length) | 0];
       set(a, 'crouch', 0.06); a.fly.dur = clamp(d / (env.quiet ? 1600 : 2000), 0.26, 0.7);
     }
+    // nhảy sang màn hình bên: dời gốc toạ độ sang màn đó rồi bay tới một cạnh bên ấy, đường bay phải đi qua mép chung
+    function hop(a) {
+      const s = size(), foot = footOf(POSES.crouch) * s, m = s * 0.9; let best = null, bs = 1300;
+      for (const h of env.hops || []) for (let i = 0; i < 40; i++) {
+        const e = (Math.random() * 4) | 0, L = e % 2 ? h.H : h.W, u = rand(m, L - m), x1 = e === 1 ? foot : e === 3 ? h.W - foot : u, y1 = e === 0 ? h.H - foot : e === 2 ? foot : u, x0 = a.x + h.dx, y0 = a.y + h.dy, d = Math.hypot(x1 - x0, y1 - y0);
+        if (d < 260 || d + rand(0, 200) > bs) continue;
+        const qx = (x0 + x1) / 2, qy = (y0 + y1) / 2 - 40; let ok = true;
+        for (let k = 1; k < 24 && ok; k++) { const q = k / 24, v = 1 - q; ok = h.ok(v * v * x0 + 2 * v * q * qx + q * q * x1, v * v * y0 + 2 * v * q * qy + q * q * y1); }
+        if (ok) { bs = d; best = { h, e, u, qx, qy, d }; }
+      }
+      if (!best) return false;
+      const { dx, dy } = best.h; a.x += dx; a.y += dy; a.ghosts = []; a.tips = []; if (a.tails) for (const t of a.tails) for (const p of t) { p[0] += dx; p[1] += dy; }
+      for (const p of puffs.concat(stars)) { p.x += dx; p.y += dy; }
+      env = best.h.enter(); W = env.W; H = env.H; hops++; nextHop = env.quiet ? rand(14, 26) : rand(7, 16); a.chain = 0;
+      leap(a, [best.e, best.u]); a.fly.qx = best.qx; a.fly.qy = best.qy; a.fly.dur = clamp(best.d / (env.quiet ? 1500 : 1800), 0.32, 0.8); a.off = [a.x, a.y]; wide = time + a.fly.dur + 1;
+      return true;
+    }
     function vanish(a) {      // biến khói rồi hiện ra ở cạnh khác
       puff(a.x, a.y, 1); const [e, u] = pickSpot(a); a.e = e; a.u = u; a.rot = ROT[e]; [a.x, a.y] = spot(e, u, footOf(a.cur) * size()); a.tails = null; puff(a.x, a.y, 0.8); set(a, 'idle', rand(0.5, 1));
     }
@@ -173,6 +192,7 @@
     function decide(a) {
       if (a.want) { a.want = false; set(a, 'seal', 0.62); return; }
       const r = Math.random();
+      if (!a.clone && nextHop <= 0 && actors.length === 1 && hop(a)) return;
       if (!a.clone && nextJutsu <= 0 && !actors.some((q) => q.clone)) { set(a, 'seal', 0.62); return; }
       if (r < (a.clone ? 0.45 : 0.58)) startRun(a);
       else if (r < 0.88 || a.clone) { a.chain = Math.random() < 0.5 ? 1 + ((Math.random() * 3) | 0) : 0; leap(a); }
@@ -206,7 +226,9 @@ runStep(a, dt); a.ph += dt * 24; a.goal = runPose(a.ph); k = 34;
         if (q >= 1) { a.e = f.e; a.u = f.u; a.rot = ROT[f.e]; if (a.chain > 0) { a.chain--; leap(a); } else set(a, 'idle', a.clone ? rand(0.1, 0.4) : env.quiet ? rand(0.8, 2.2) : rand(0.4, 1.3));  }
       }
       const w = 1 - Math.exp(-k * dt); for (let i = 0; i < N; i++) a.cur[i] = i === OUT ? a.goal[i] : mix(a.cur[i], a.goal[i], w);
-      if (!pelvis || a.state !== 'fly') { const breathe = a.state === 'idle' ? Math.sin(time * 3 + a.ph) * 0.006 : 0; [a.x, a.y] = spot(a.e, a.u, (footOf(a.cur) + breathe) * s); }
+      if (pelvis) a.off = null;
+      if (a.off) [a.x, a.y] = a.off;      // còn chưa rời chân thì vẫn ở chỗ cũ bên màn kia
+      else if (!pelvis || a.state !== 'fly') { const breathe = a.state === 'idle' ? Math.sin(time * 3 + a.ph) * 0.006 : 0; [a.x, a.y] = spot(a.e, a.u, (footOf(a.cur) + breathe) * s); }
       const fig = solve(a.cur, a.x, a.y, a.rot, a.face, s);
 
       // dải băng đầu (2) và đai lưng (2): dây mềm kéo theo sau
@@ -222,21 +244,27 @@ runStep(a, dt); a.ph += dt * 24; a.goal = runPose(a.ph); k = 34;
 
       // tàn ảnh khi bay và vệt kiếm khi chém
       for (const q of a.ghosts) q.t += dt; while (a.ghosts.length && a.ghosts[0].t > 0.2) a.ghosts.shift();
-      if ((a.state === 'fly' || a.state === 'run') && (!a.ghosts.length || a.ghosts[a.ghosts.length - 1].t > 0.045)) a.ghosts.push({ f: fig, t: 0 });
+      if ((a.state === 'fly' || a.state === 'run') && (!a.ghosts.length || a.ghosts[a.ghosts.length - 1].t > (a.clone ? 0.09 : 0.045))) a.ghosts.push({ f: fig, t: 0 });
       for (const q of a.tips) q.t += dt; while (a.tips.length && a.tips[0].t > 0.16) a.tips.shift();
       if (a.state === 'fly' && a.fly.cut && a.t / a.dur > 0.42) a.tips.push({ a: fig.sw2[2], b: fig.sw2[3], t: 0 });
       a.fig = fig;
       const near = env.inside && env.quiet ? clamp((Math.hypot(a.x - env.cx, a.y - env.cy) - 50) / 150, 0.18, 1) : 1; a.alpha += (near - a.alpha) * Math.min(1, dt * 12);
     }
 
+    // khung vẽ ôm đúng màn đang đứng cho nhẹ; lúc nhảy sang màn kia mới mở ra cả cửa sổ
+    function fit() {
+      const all = env.cw && time < wide, w = all ? env.cw : W, h = all ? env.ch : H, l = all ? 0 : env.ox || 0, t = all ? 0 : env.oy || 0, key = [w, h, l, t, env.dpr].join();
+      ox = all ? env.ox : 0; oy = all ? env.oy : 0; if (key === seat) return; seat = key;
+      cv.width = Math.round(w * env.dpr); cv.height = Math.round(h * env.dpr); Object.assign(cv.style, { left: l + 'px', top: t + 'px', right: 'auto', bottom: 'auto', width: w + 'px', height: h + 'px' });
+    }
     function update(dt, nextEnv) {
       env = nextEnv; if (!on && !dirty) return;
-      if (W !== env.W || H !== env.H || cv.width !== Math.round(env.W * env.dpr)) {
-        W = env.W; H = env.H; cv.width = Math.round(W * env.dpr); cv.height = Math.round(H * env.dpr);
-        for (const a of actors) { a.u = clamp(a.u, 40, lenOf(a.e) - 40); if (a.state === 'fly' || a.state === 'crouch') set(a, 'idle', 0.4); }
+      if (W !== env.W || H !== env.H) {
+        W = env.W; H = env.H;
+        for (const a of actors) { a.off = null; a.u = clamp(a.u, 40, lenOf(a.e) - 40); if (a.state === 'fly' || a.state === 'crouch') set(a, 'idle', 0.4); }
       }
       if (on && !actors.length) { const a = makeActor(0, rand(W * 0.3, W * 0.7), false); actors.push(a); puff(a.x, a.y, 1); }
-      time += dt; if (!actors.some((a) => a.clone)) nextJutsu -= dt;
+      time += dt; nextHop -= dt; if (!actors.some((a) => a.clone)) nextJutsu -= dt;
       for (const a of actors.slice()) step(a, dt);
       for (const a of actors) if (a.clone && a.life <= 0) { puff(a.x, a.y, 0.85); a.dead = true; }
       if (actors.some((a) => a.dead)) actors = actors.filter((a) => !a.dead);
@@ -245,7 +273,7 @@ runStep(a, dt); a.ph += dt * 24; a.goal = runPose(a.ph); k = 34;
     }
     function draw() {
       if (!on && !dirty) return;
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(env.dpr, 0, 0, env.dpr, 0, 0);
+      fit(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(env.dpr, 0, 0, env.dpr, ox * env.dpr, oy * env.dpr);
       dirty = on || puffs.length > 0 || stars.length > 0;
       for (const q of stars) {
         g.save(); g.globalAlpha = clamp((1.8 - q.stuck) * 2, 0, 1); g.translate(q.x, q.y); g.rotate(q.rot); g.beginPath();
@@ -265,7 +293,7 @@ runStep(a, dt); a.ph += dt * 24; a.goal = runPose(a.ph); k = 34;
       v = !!v; if (v === on) return; on = v; dirty = true; cv.style.display = 'block';
       if (!on) { for (const a of actors) puff(a.x, a.y, 1); actors = []; } else nextJutsu = 4;
     }
-    return { set: toggle, update, draw, jutsu, get on() { return on; }, get actors() { return actors; }, get stars() { return stars; } };
+    return { set: toggle, update, draw, jutsu, get on() { return on; }, get actors() { return actors; }, get stars() { return stars; }, get hops() { return hops; } };
   }
 
   window.Ninja = { create, POSES, runPose, solve, paint };
